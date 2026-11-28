@@ -15,6 +15,7 @@ type Props = {
   currentChapter?: number
   currentVerse?: number
   parashaLoaded?: boolean
+  currentParashaName?: string | null
   seferTorahMode?: boolean
   scrollFontScale: number
   onScrollFontScaleChange: (value: number) => void
@@ -45,7 +46,7 @@ function sefariaUrl(book: string, chapter: number, verse: number): string {
   return `https://www.sefaria.org/${bookSlug}.${chapter}.${verse}`
 }
 
-export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, rashiFontSize, onRashiFontSizeChange, currentBook, currentChapter, currentVerse, parashaLoaded, seferTorahMode, scrollFontScale, onScrollFontScaleChange, onSeferTorahModeToggle, hideScrollMarks, onHideScrollMarksChange, delayedScrollMarks, onDelayedScrollMarksChange, scrollMarkDelay, onScrollMarkDelayChange, revealAllTaamim, onRevealAllTaamimToggle, showShvaNa, onShowShvaNaChange, showTaamVideo, onShowTaamVideoChange }: Props) {
+export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, rashiFontSize, onRashiFontSizeChange, currentBook, currentChapter, currentVerse, parashaLoaded, currentParashaName, seferTorahMode, scrollFontScale, onScrollFontScaleChange, onSeferTorahModeToggle, hideScrollMarks, onHideScrollMarksChange, delayedScrollMarks, onDelayedScrollMarksChange, scrollMarkDelay, onScrollMarkDelayChange, revealAllTaamim, onRevealAllTaamimToggle, showShvaNa, onShowShvaNaChange, showTaamVideo, onShowTaamVideoChange }: Props) {
   const [mode, setMode] = useState<Mode>('manual')
   const [book, setBook] = useState('Genesis')
   const [chapter, setChapter] = useState(1)
@@ -93,6 +94,7 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
   }))
 
   const selectedParashaObj = parashot.find((p) => p.ref === selectedParasha)
+  const currentParashaIndex = parashot.findIndex((p) => p.en === currentParashaName)
 
   const selectedBook = TANACH_BOOKS.find((b) => b.name === book)
   const maxChapters = selectedBook?.chapters ?? 1
@@ -102,16 +104,25 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
     onLoad(ref, book, chapter, startVerse)
   }
 
-  const handleParashaLoad = () => {
-    const p = parashot.find((p) => p.ref === selectedParasha)
-    if (!p) return
+  useEffect(() => {
+    const currentParasha = parashot.find((p) => p.en === currentParashaName)
+    if (currentParasha) setSelectedParasha(currentParasha.ref)
+  }, [currentParashaName, parashot])
+
+  const loadParasha = (p: Parasha) => {
     // Parse the first chapter/verse from the parasha ref
     // e.g. "Genesis 1:1-6:8" -> book=Genesis, chapter=1, verse=1
     const match = p.ref.match(/^(.+?)\s+(\d+):(\d+)/)
     const pBook = match ? match[1] : p.book
     const pChapter = match ? parseInt(match[2]) : 1
     const pVerse = match ? parseInt(match[3]) : 1
+    setSelectedParasha(p.ref)
     onLoad(p.ref, pBook, pChapter, pVerse, p.en, p.aliyotRefs)
+  }
+
+  const handleParashaLoad = () => {
+    const p = parashot.find((p) => p.ref === selectedParasha)
+    if (p) loadParasha(p)
   }
 
   return (
@@ -219,6 +230,27 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
 
           <button className={styles.loadBtn} onClick={handleParashaLoad}>
             Load
+          </button>
+        </div>
+      )}
+
+      {parashaLoaded && currentParashaIndex >= 0 && (
+        <div className={styles.parashaNavigation} role="group" aria-label="Parasha navigation">
+          <button
+            type="button"
+            className={styles.parashaNavBtn}
+            onClick={() => loadParasha(parashot[currentParashaIndex - 1])}
+            disabled={currentParashaIndex === 0}
+          >
+            ◀ Previous parasha
+          </button>
+          <button
+            type="button"
+            className={styles.parashaNavBtn}
+            onClick={() => loadParasha(parashot[currentParashaIndex + 1])}
+            disabled={currentParashaIndex === parashot.length - 1}
+          >
+            Next parasha ▶
           </button>
         </div>
       )}

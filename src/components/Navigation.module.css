@@ -81,6 +81,32 @@
   background: var(--btn-primary-hover);
 }
 
+.parashaNavigation {
+  display: flex;
+  gap: 6px;
+}
+
+.parashaNavBtn {
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.parashaNavBtn:hover:not(:disabled) {
+  background: var(--btn-active-bg);
+}
+
+.parashaNavBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .rashiCheckbox {
   display: flex;
   align-items: center;
@@ -363,6 +389,11 @@
 
   .loadBtn {
     padding: 4px 10px;
+    font-size: 0.8rem;
+  }
+
+  .parashaNavBtn {
+    padding: 4px 8px;
     font-size: 0.8rem;
   }
 

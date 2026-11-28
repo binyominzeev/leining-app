@@ -56,7 +56,18 @@
   font-size: 0.85rem;
 }
 
-.mobileHeaderToggle {
+.settingsToggle {
+  display: block;
+  padding: 5px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.settingsCollapsed {
   display: none;
 }
 
@@ -340,21 +351,6 @@
   .headerEnd {
     flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .mobileHeaderToggle {
-    display: block;
-    padding: 5px 10px;
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    background: transparent;
-    color: var(--text-accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .mobileCollapsed {
-    display: none;
   }
 
   .title {

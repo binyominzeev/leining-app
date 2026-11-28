@@ -41,7 +41,7 @@ function getVerseKeyAtIndex(words: Word[], index: number): string | null {
 
 export default function App() {
   const isBookmarksPage = window.location.pathname === '/bookmarks'
-  const [mobileHeaderExpanded, setMobileHeaderExpanded] = useState(false)
+  const [settingsExpanded, setSettingsExpanded] = useState(() => window.matchMedia('(min-width: 641px)').matches)
   const [words, setWords] = useState<Word[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -654,12 +654,12 @@ export default function App() {
             href="https://myshiurim.com"
             target="_blank"
             rel="noopener noreferrer"
-            className={`${styles.siteLink} ${!mobileHeaderExpanded ? styles.mobileCollapsed : ''}`}
+            className={`${styles.siteLink} ${!settingsExpanded ? styles.settingsCollapsed : ''}`}
           >
             myshiurim.com
           </a>
         </div>
-        <div id="header-options" className={`${styles.headerEnd} ${!mobileHeaderExpanded ? styles.mobileCollapsed : ''}`}>
+        <div id="header-options" className={`${styles.headerEnd} ${!settingsExpanded ? styles.settingsCollapsed : ''}`}>
           {currentUser ? (
             <div className={styles.userInfo}>
               <span className={styles.userName}>👤 {getUserName()}</span>
@@ -687,12 +687,12 @@ export default function App() {
         </div>
         <button
           type="button"
-          className={styles.mobileHeaderToggle}
-          aria-expanded={mobileHeaderExpanded}
+          className={styles.settingsToggle}
+          aria-expanded={settingsExpanded}
           aria-controls={isBookmarksPage ? 'header-options' : 'header-options navigation-options'}
-          onClick={() => setMobileHeaderExpanded((expanded) => !expanded)}
+          onClick={() => setSettingsExpanded((expanded) => !expanded)}
         >
-          {mobileHeaderExpanded ? 'Close settings ▲' : 'Settings ▼'}
+          {settingsExpanded ? 'Close settings ▲' : 'Settings ▼'}
         </button>
       </header>
 
@@ -712,7 +712,7 @@ export default function App() {
         <BookmarksPage bookmarks={bookmarks} ready={bookmarksReady} loadFailed={bookmarksLoadFailed} onRemove={(bookmark) => setBookmark(bookmark, false)} />
       ) : (
       <>
-      <div id="navigation-options" className={!mobileHeaderExpanded ? styles.mobileCollapsed : undefined}>
+      <div id="navigation-options" className={!settingsExpanded ? styles.settingsCollapsed : undefined}>
       <Navigation
         onLoad={loadText}
         useRashiFont={useRashiFont}
@@ -723,6 +723,7 @@ export default function App() {
         currentChapter={currentWord?.chapter ?? bookInfo.chapter}
         currentVerse={currentWord?.verse}
         parashaLoaded={!!currentParashaName && words.length > 0}
+        currentParashaName={currentParashaName}
         seferTorahMode={isSeferTorahMode}
         scrollFontScale={scrollFontScale}
         onScrollFontScaleChange={handleScrollFontScaleChange}
