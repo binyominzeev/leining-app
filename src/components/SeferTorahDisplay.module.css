@@ -15,7 +15,7 @@
   column-width: var(--column-width);
   column-fill: auto;
   column-gap: 2rem;
-  padding: 12px 16px;
+  padding: 12px 16px 26px;
   font-size: calc(1.05rem * var(--sefer-font-scale));
   line-height: 1.9;
   font-family: 'Taamey Frank CLM', serif;
@@ -64,6 +64,19 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
   pointer-events: none;
+}
+
+.columnNumber {
+  position: fixed;
+  z-index: 1;
+  transform: translateX(-50%);
+  color: var(--text-accent);
+  font-family: sans-serif;
+  font-size: 0.65rem;
+  line-height: 1;
+  opacity: 0.7;
+  pointer-events: none;
+  user-select: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -131,6 +144,6 @@
     --column-width: 200px;
     width: calc(var(--column-width) + 24px);
     font-size: calc(0.9rem * var(--sefer-font-scale));
-    padding: 10px 12px;
+    padding: 10px 12px 24px;
   }
 }

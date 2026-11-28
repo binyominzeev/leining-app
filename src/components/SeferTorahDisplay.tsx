@@ -19,9 +19,12 @@ type Props = {
 }
 
 export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick, bookName, highlightedWords, onToggleHighlight, revealAllTaamim, hideMarks, markDelay, fontScale }: Props) {
+  const scrollWrapperRef = useRef<HTMLDivElement | null>(null)
+  const columnsContentRef = useRef<HTMLDivElement | null>(null)
   const activeRef = useRef<HTMLSpanElement | null>(null)
   const tooltipRef = useRef<HTMLDivElement | null>(null)
   const [hoveredWord, setHoveredWord] = useState<{ element: HTMLSpanElement; text: string } | null>(null)
+  const [columnNumbers, setColumnNumbers] = useState<{ number: number; left: number; top: number }[]>([])
   const wordKeys = useMemo(() => getWordKeys(words, bookName), [words, bookName])
   const wordOrder = useMemo(() => {
     const order = new Map<number, number>()
@@ -35,6 +38,69 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
   useLayoutEffect(() => {
     activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
   }, [currentWordIndex])
+  useLayoutEffect(() => {
+    const wrapper = scrollWrapperRef.current
+    const content = columnsContentRef.current
+    if (!wrapper || !content) return
+
+    let frame = 0
+    let columnIndexes = new Set<number>()
+    const updateColumnNumbers = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const wrapperRect = wrapper.getBoundingClientRect()
+        const contentRect = content.getBoundingClientRect()
+        const contentStyle = getComputedStyle(content)
+        const columnWidth = parseFloat(contentStyle.columnWidth)
+        const columnGap = parseFloat(contentStyle.columnGap)
+        if (!Number.isFinite(columnWidth) || !Number.isFinite(columnGap)) return
+
+        const firstColumnRight = contentRect.right - parseFloat(contentStyle.paddingRight)
+        const step = columnWidth + columnGap
+        setColumnNumbers([...columnIndexes]
+          .filter((index) => {
+            const center = firstColumnRight - columnWidth / 2 - index * step
+            return center >= wrapperRect.left && center <= wrapperRect.right
+          })
+          .sort((a, b) => a - b)
+          .map((index) => ({
+            number: index + 1,
+            left: firstColumnRight - columnWidth / 2 - index * step,
+            top: wrapperRect.bottom - 18,
+          })))
+      })
+    }
+    const measureColumns = () => {
+      const contentRect = content.getBoundingClientRect()
+      const contentStyle = getComputedStyle(content)
+      const columnWidth = parseFloat(contentStyle.columnWidth)
+      const columnGap = parseFloat(contentStyle.columnGap)
+      if (!Number.isFinite(columnWidth) || !Number.isFinite(columnGap)) return
+
+      const firstColumnRight = contentRect.right - parseFloat(contentStyle.paddingRight)
+      const step = columnWidth + columnGap
+      columnIndexes = new Set()
+      content.querySelectorAll<HTMLElement>(`.${styles.word}`).forEach((word) => {
+        const rect = word.getBoundingClientRect()
+        const index = Math.floor((firstColumnRight - (rect.left + rect.right) / 2) / step)
+        if (index >= 0) columnIndexes.add(index)
+      })
+      updateColumnNumbers()
+    }
+
+    const resizeObserver = new ResizeObserver(measureColumns)
+    resizeObserver.observe(wrapper)
+    resizeObserver.observe(content)
+    wrapper.addEventListener('scroll', updateColumnNumbers)
+    window.addEventListener('resize', updateColumnNumbers)
+    measureColumns()
+    return () => {
+      cancelAnimationFrame(frame)
+      resizeObserver.disconnect()
+      wrapper.removeEventListener('scroll', updateColumnNumbers)
+      window.removeEventListener('resize', updateColumnNumbers)
+    }
+  }, [words, fontScale])
   useLayoutEffect(() => {
     if (!hoveredWord || !tooltipRef.current) return
     const tooltip = tooltipRef.current
@@ -73,8 +139,9 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
   }
 
   return (
-    <div className={styles.scrollWrapper}>
+    <div ref={scrollWrapperRef} className={styles.scrollWrapper}>
       <div
+        ref={columnsContentRef}
         className={styles.columnsContent}
         style={fontStyle}
       >
@@ -137,6 +204,14 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
         <div ref={tooltipRef} className={styles.wordTooltip} dir="rtl" aria-hidden="true">
           {hoveredWord.text}
         </div>,
+        document.body,
+      )}
+      {columnNumbers.length > 0 && createPortal(
+        columnNumbers.map(({ number, left, top }) => (
+          <span key={number} className={styles.columnNumber} style={{ left, top }} aria-hidden="true">
+            {number}
+          </span>
+        )),
         document.body,
       )}
     </div>
