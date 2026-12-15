@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { TANACH_BOOKS, STATIC_PARASHOT, fetchParashot, type Parasha } from '../utils/sefaria'
 import styles from './Navigation.module.css'
 import { MAX_SCROLL_FONT_SCALE, MIN_SCROLL_FONT_SCALE, SCROLL_FONT_SCALE_STEP } from '../config/scrollConfig'
+import type { Word } from '../types'
+import HighlightedVersesDialog from './HighlightedVersesDialog'
 
 const TORAH_BOOKS = ['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy'] as const
 
@@ -32,6 +34,8 @@ type Props = {
   onShowShvaNaChange?: (value: boolean) => void
   showTaamVideo?: boolean
   onShowTaamVideoChange?: (value: boolean) => void
+  words: Word[]
+  highlightedWords: Set<string>
 }
 
 type Mode = 'manual' | 'parasha'
@@ -46,7 +50,7 @@ function sefariaUrl(book: string, chapter: number, verse: number): string {
   return `https://www.sefaria.org/${bookSlug}.${chapter}.${verse}`
 }
 
-export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, rashiFontSize, onRashiFontSizeChange, currentBook, currentChapter, currentVerse, parashaLoaded, currentParashaName, seferTorahMode, scrollFontScale, onScrollFontScaleChange, onSeferTorahModeToggle, hideScrollMarks, onHideScrollMarksChange, delayedScrollMarks, onDelayedScrollMarksChange, scrollMarkDelay, onScrollMarkDelayChange, revealAllTaamim, onRevealAllTaamimToggle, showShvaNa, onShowShvaNaChange, showTaamVideo, onShowTaamVideoChange }: Props) {
+export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, rashiFontSize, onRashiFontSizeChange, currentBook, currentChapter, currentVerse, parashaLoaded, currentParashaName, seferTorahMode, scrollFontScale, onScrollFontScaleChange, onSeferTorahModeToggle, hideScrollMarks, onHideScrollMarksChange, delayedScrollMarks, onDelayedScrollMarksChange, scrollMarkDelay, onScrollMarkDelayChange, revealAllTaamim, onRevealAllTaamimToggle, showShvaNa, onShowShvaNaChange, showTaamVideo, onShowTaamVideoChange, words, highlightedWords }: Props) {
   const [mode, setMode] = useState<Mode>('manual')
   const [book, setBook] = useState('Genesis')
   const [chapter, setChapter] = useState(1)
@@ -255,6 +259,9 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
         </div>
       )}
 
+      <details className={styles.options}>
+      <summary>Reading options</summary>
+      <div className={styles.optionsContent}>
       <label className={styles.rashiCheckbox}>
         <input
           type="checkbox"
@@ -365,6 +372,11 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
           Hand-sign video
         </label>
       )}
+      {parashaLoaded && currentParashaName && currentBook && (
+        <HighlightedVersesDialog parashaName={currentParashaName} words={words} bookName={currentBook} highlightedWords={highlightedWords} />
+      )}
+      </div>
+      </details>
 
       {currentBook && currentChapter != null && currentVerse != null && (
         <a

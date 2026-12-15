@@ -14,8 +14,11 @@ A web app for practising Torah reading (leining) with cantillation marks (ta'ami
 - **Verses to practise** — bookmark the current verse with ☆; browse, search, remove, and open saved verses from the ★ list
 - **English interface and right-to-left Hebrew text**
 - **Sefer Torah mode** — column view with playback, word highlighting, hand-sign videos, and aliyah markers
+- **Highlighted verses** — under Reading options, choose an aliyah to list its verses containing highlighted words, with chapter and verse references
 
 Verse bookmarks are independent of word highlights and use the same book, chapter, and verse in both reading modes. Anonymous bookmarks are stored in the browser; signed-in bookmarks belong to the Pocket ID account and are not automatically merged with anonymous bookmarks. Failed signed-in changes are queued locally and retried when the app becomes visible or the connection returns. The list loads verse text from Sefaria as chapters come into view; references remain available if text loading fails.
+
+The highlighted-verses list is available for a loaded parasha when its seven aliyah divisions are available. It includes the full text of matching verses and retains the word highlights; the overlapping maftir verses are included in the seventh aliyah.
 
 Opening a favorite starts a tab-local practice session without changing the saved reading position. The practice banner shows the return location; choose **Return to reading** to restore it, or **Continue here** to make the current practice position the saved reading position.
 

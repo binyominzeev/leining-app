@@ -753,6 +753,8 @@ export default function App() {
         onShowShvaNaChange={setShowShvaNa}
         showTaamVideo={showTaamVideo}
         onShowTaamVideoChange={handleTaamVideoChange}
+        words={words}
+        highlightedWords={highlightedWords}
       />
       </div>
 
