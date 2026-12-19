@@ -64,6 +64,16 @@
   gap: 10px;
 }
 
+.parashaForm {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.parashaNavBtn {
+  min-height: 36px;
+  white-space: nowrap;
+}
+
 .toolbarBottom {
   gap: 10px;
   margin-top: 12px;

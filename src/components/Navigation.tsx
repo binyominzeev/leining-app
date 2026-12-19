@@ -229,6 +229,18 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
         </div>
       ) : (
         <div className={styles.parashaForm}>
+          {currentParashaIndex >= 0 && (
+            <button
+              type="button"
+              className={styles.parashaNavBtn}
+              onClick={() => loadParasha(parashot[currentParashaIndex - 1])}
+              disabled={currentParashaIndex === 0}
+              title={currentParashaIndex > 0 ? `Previous: ${parashot[currentParashaIndex - 1].en}` : 'This is the first parasha'}
+              aria-label={currentParashaIndex > 0 ? `Previous parasha: ${parashot[currentParashaIndex - 1].en}` : 'No previous parasha'}
+            >
+              ‹ <span>Previous</span>
+            </button>
+          )}
           <div className={styles.megaMenuWrapper} ref={megaMenuRef}>
             <button
               className={styles.megaMenuBtn}
@@ -278,6 +290,18 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
           <button className={styles.loadBtn} onClick={handleParashaLoad}>
             Load
           </button>
+          {currentParashaIndex >= 0 && (
+            <button
+              type="button"
+              className={styles.parashaNavBtn}
+              onClick={() => loadParasha(parashot[currentParashaIndex + 1])}
+              disabled={currentParashaIndex === parashot.length - 1}
+              title={currentParashaIndex < parashot.length - 1 ? `Next: ${parashot[currentParashaIndex + 1].en}` : 'This is the last parasha'}
+              aria-label={currentParashaIndex < parashot.length - 1 ? `Next parasha: ${parashot[currentParashaIndex + 1].en}` : 'No next parasha'}
+            >
+              <span>Next</span> ›
+            </button>
+          )}
         </div>
       )}
 
@@ -406,16 +430,6 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
       </div>
       {parashaLoaded && (
         <div className={styles.toolbarBottom}>
-          {currentParashaIndex >= 0 && (
-          <div className={styles.parashaNavigation} role="group" aria-label="Parasha navigation">
-            <button type="button" className={styles.parashaNavBtn} onClick={() => loadParasha(parashot[currentParashaIndex - 1])} disabled={currentParashaIndex === 0}>
-              ‹ Previous parasha
-            </button>
-            <button type="button" className={styles.parashaNavBtn} onClick={() => loadParasha(parashot[currentParashaIndex + 1])} disabled={currentParashaIndex === parashot.length - 1}>
-              Next parasha ›
-            </button>
-          </div>
-          )}
           {currentParashaName && currentBook && (
             <HighlightedVersesDialog parashaName={currentParashaName} words={words} bookName={currentBook} highlightedWords={highlightedWords} />
           )}
