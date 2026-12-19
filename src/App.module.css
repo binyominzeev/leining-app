@@ -1,4 +1,16 @@
 .app {
+  --chrome-background: #172a29;
+  --chrome-surface: #203735;
+  --chrome-subtle: #2b4843;
+  --chrome-border: #42605a;
+  --chrome-text: #e4eee8;
+  --chrome-heading: #c5e8d8;
+  --chrome-muted: #a7bcb2;
+  --chrome-accent: #378673;
+  --chrome-accent-hover: #429781;
+  --chrome-on-accent: #fff;
+  --chrome-switch-off: #647d73;
+  --chrome-focus: #91d4bd;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -6,15 +18,33 @@
   color: var(--text-primary);
 }
 
+:global([data-theme='light']) .app {
+  --chrome-background: #f7f8f4;
+  --chrome-surface: #fff;
+  --chrome-subtle: #edf5f0;
+  --chrome-border: #dce5df;
+  --chrome-text: #233d38;
+  --chrome-heading: #194841;
+  --chrome-muted: #627a70;
+  --chrome-accent: #1c6254;
+  --chrome-accent-hover: #164e43;
+  --chrome-switch-off: #71887b;
+  --chrome-focus: #1c6254;
+}
+
 .header {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
-  padding: 10px 20px;
+  position: relative;
+  z-index: 3;
+  background: var(--chrome-surface);
+  border-bottom: 1px solid var(--chrome-border);
+  padding: 12px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   direction: ltr;
   flex-shrink: 0;
+  gap: 16px;
+  font-family: system-ui, sans-serif;
 }
 
 .headerStart {
@@ -27,23 +57,32 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-left: auto;
+}
+
+.mobileMenuToggle {
+  display: none;
+}
+
+.mobileLabel {
+  display: none;
 }
 
 .bookmarkStar,
 .bookmarksLink {
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-gold);
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  background: var(--chrome-surface);
+  color: var(--chrome-heading);
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .bookmarkStar {
-  padding: 0 7px;
-  font-size: 1.5rem;
-  line-height: 1.3;
+  min-height: 36px;
+  padding: 8px 12px;
+  font: 600 0.75rem system-ui, sans-serif;
 }
 
 .bookmarkStar:disabled {
@@ -52,18 +91,19 @@
 }
 
 .bookmarksLink {
-  padding: 5px 8px;
-  font-size: 0.85rem;
+  padding: 8px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .settingsToggle {
   display: block;
   padding: 5px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-accent);
-  font: inherit;
+  color: var(--chrome-heading);
+  font: 600 0.75rem system-ui, sans-serif;
   cursor: pointer;
 }
 
@@ -130,17 +170,17 @@
 
 .userName {
   font-size: 0.85rem;
-  color: var(--text-accent);
+  color: var(--chrome-text);
   white-space: nowrap;
 }
 
 .authBtn {
-  padding: 5px 12px;
+  padding: 8px 12px;
   background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  color: var(--text-accent);
-  font-size: 0.82rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  color: var(--chrome-heading);
+  font-size: 0.75rem;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -153,15 +193,28 @@
 }
 
 .title {
-  font-size: 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 1.2rem;
   font-weight: 700;
-  color: var(--text-gold);
+  color: var(--chrome-heading);
   font-family: serif;
 }
 
+.brandIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--chrome-subtle);
+}
+
 .siteLink {
-  font-size: 0.9rem;
-  color: var(--text-accent);
+  font-size: 0.75rem;
+  color: var(--chrome-heading);
   text-decoration: none;
   opacity: 0.85;
   transition: opacity 0.2s;
@@ -178,9 +231,14 @@
   gap: 6px;
   cursor: pointer;
   user-select: none;
-  color: var(--text-accent);
+  color: var(--chrome-heading);
   font-size: 0.85rem;
   direction: ltr;
+}
+
+.header :is(button, input, a):focus-visible {
+  outline: 2px solid var(--chrome-focus);
+  outline-offset: 2px;
 }
 
 .themeToggle input[type='checkbox'] {
@@ -208,11 +266,12 @@
 }
 
 .themeToggle input[type='checkbox']:checked {
-  background: var(--btn-primary);
+  background: var(--chrome-accent);
 }
 
 .themeToggle input[type='checkbox']:checked::after {
   transform: translateX(16px);
+  background: white;
 }
 
 .main {
@@ -347,10 +406,46 @@
     overflow-y: auto;
   }
 
-  .headerStart,
-  .headerEnd {
-    flex-wrap: wrap;
+  .headerStart {
+    flex: 1;
     gap: 6px;
+  }
+
+  .mobileMenuToggle {
+    display: block;
+    padding: 6px 9px;
+    border: 1px solid var(--chrome-border);
+    border-radius: 8px;
+    background: var(--chrome-surface);
+    color: var(--chrome-heading);
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .desktopLabel {
+    display: none;
+  }
+
+  .mobileLabel {
+    display: inline;
+  }
+
+  .headerEnd {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 12px;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--chrome-border);
+    border-radius: 10px;
+    background: var(--chrome-surface);
+    box-shadow: 0 8px 24px #00000026;
+  }
+
+  .mobileMenuClosed {
+    display: none;
   }
 
   .title {

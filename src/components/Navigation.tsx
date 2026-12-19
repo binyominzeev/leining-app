@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { TANACH_BOOKS, STATIC_PARASHOT, fetchParashot, type Parasha } from '../utils/sefaria'
 import styles from './Navigation.module.css'
 import { MAX_SCROLL_FONT_SCALE, MIN_SCROLL_FONT_SCALE, SCROLL_FONT_SCALE_STEP } from '../config/scrollConfig'
@@ -36,6 +36,7 @@ type Props = {
   onShowTaamVideoChange?: (value: boolean) => void
   words: Word[]
   highlightedWords: Set<string>
+  bookmarkAction?: ReactNode
 }
 
 type Mode = 'manual' | 'parasha'
@@ -50,7 +51,7 @@ function sefariaUrl(book: string, chapter: number, verse: number): string {
   return `https://www.sefaria.org/${bookSlug}.${chapter}.${verse}`
 }
 
-export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, rashiFontSize, onRashiFontSizeChange, currentBook, currentChapter, currentVerse, parashaLoaded, currentParashaName, seferTorahMode, scrollFontScale, onScrollFontScaleChange, onSeferTorahModeToggle, hideScrollMarks, onHideScrollMarksChange, delayedScrollMarks, onDelayedScrollMarksChange, scrollMarkDelay, onScrollMarkDelayChange, revealAllTaamim, onRevealAllTaamimToggle, showShvaNa, onShowShvaNaChange, showTaamVideo, onShowTaamVideoChange, words, highlightedWords }: Props) {
+export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, rashiFontSize, onRashiFontSizeChange, currentBook, currentChapter, currentVerse, parashaLoaded, currentParashaName, seferTorahMode, scrollFontScale, onScrollFontScaleChange, onSeferTorahModeToggle, hideScrollMarks, onHideScrollMarksChange, delayedScrollMarks, onDelayedScrollMarksChange, scrollMarkDelay, onScrollMarkDelayChange, revealAllTaamim, onRevealAllTaamimToggle, showShvaNa, onShowShvaNaChange, showTaamVideo, onShowTaamVideoChange, words, highlightedWords, bookmarkAction }: Props) {
   const [mode, setMode] = useState<Mode>('manual')
   const [book, setBook] = useState('Genesis')
   const [chapter, setChapter] = useState(1)
@@ -59,6 +60,7 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
   const [selectedParasha, setSelectedParasha] = useState(STATIC_PARASHOT[0].ref)
   const [megaMenuOpen, setMegaMenuOpen] = useState(false)
   const megaMenuRef = useRef<HTMLDivElement>(null)
+  const optionsRef = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
     fetchParashot()
@@ -113,6 +115,20 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
     if (currentParasha) setSelectedParasha(currentParasha.ref)
   }, [currentParashaName, parashot])
 
+  useEffect(() => {
+    setMode(currentParashaName ? 'parasha' : 'manual')
+  }, [currentParashaName])
+
+  useEffect(() => {
+    const closeOutside = (event: MouseEvent) => {
+      if (optionsRef.current?.open && !optionsRef.current.contains(event.target as Node)) {
+        optionsRef.current.open = false
+      }
+    }
+    document.addEventListener('mousedown', closeOutside)
+    return () => document.removeEventListener('mousedown', closeOutside)
+  }, [])
+
   const loadParasha = (p: Parasha) => {
     // Parse the first chapter/verse from the parasha ref
     // e.g. "Genesis 1:1-6:8" -> book=Genesis, chapter=1, verse=1
@@ -130,16 +146,43 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
   }
 
   return (
-    <div className={styles.nav}>
+    <nav className={styles.nav} aria-label="Reading navigation">
+      <div className={styles.readingHeading}>
+        <div>
+          <div className={styles.eyebrow}>{currentParashaName ? 'Weekly parasha' : 'Reading'}</div>
+          <h2 className={styles.readingTitle}>{currentParashaName || currentBook || 'Choose a reading'}</h2>
+          {currentBook && (
+            <div className={styles.reference}>
+              {currentParashaName && parashot.find((p) => p.en === currentParashaName)?.ref}
+              {currentParashaName && ' · '}
+              {currentBook} {currentChapter}{currentVerse != null && `:${currentVerse}`}
+            </div>
+          )}
+        </div>
+        <div className={styles.readingActions}>
+          {bookmarkAction}
+          {currentBook && currentChapter != null && currentVerse != null && (
+            <a className={styles.sefariaLinkBtn} href={sefariaUrl(currentBook, currentChapter, currentVerse)}
+              target="_blank" rel="noopener noreferrer"
+              title={`Open in Sefaria: ${currentBook} ${currentChapter}:${currentVerse}`}>
+              Sefaria ↗
+            </a>
+          )}
+        </div>
+      </div>
+      <div className={styles.toolbar}>
+      <div className={styles.toolbarMain}>
       <div className={styles.modeToggle}>
         <button
           className={mode === 'manual' ? styles.active : ''}
+          aria-pressed={mode === 'manual'}
           onClick={() => setMode('manual')}
         >
           Book / Chapter
         </button>
         <button
           className={mode === 'parasha' ? styles.active : ''}
+          aria-pressed={mode === 'parasha'}
           onClick={() => setMode('parasha')}
         >
           Weekly Parasha
@@ -238,37 +281,28 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
         </div>
       )}
 
-      {parashaLoaded && currentParashaIndex >= 0 && (
-        <div className={styles.parashaNavigation} role="group" aria-label="Parasha navigation">
-          <button
-            type="button"
-            className={styles.parashaNavBtn}
-            onClick={() => loadParasha(parashot[currentParashaIndex - 1])}
-            disabled={currentParashaIndex === 0}
-          >
-            ◀ Previous parasha
-          </button>
-          <button
-            type="button"
-            className={styles.parashaNavBtn}
-            onClick={() => loadParasha(parashot[currentParashaIndex + 1])}
-            disabled={currentParashaIndex === parashot.length - 1}
-          >
-            Next parasha ▶
-          </button>
-        </div>
-      )}
-
-      <details className={styles.options}>
-      <summary>Reading options</summary>
+      <details className={styles.options} ref={optionsRef} onKeyDown={(event) => {
+        if (event.key === 'Escape' && optionsRef.current?.open) {
+          optionsRef.current.open = false
+          optionsRef.current.querySelector('summary')?.focus()
+          event.stopPropagation()
+        }
+      }}>
+      <summary><span aria-hidden="true">☷</span> Reading options <span className={styles.optionsArrow} aria-hidden="true">⌄</span></summary>
       <div className={styles.optionsContent}>
+      <div className={styles.panelHeading}>
+        <strong>Reading options</strong>
+        <span>Personalize your study view</span>
+      </div>
+      <div className={styles.optionsGroup}>
+      <div className={styles.groupTitle}>Display</div>
       <label className={styles.rashiCheckbox}>
+        <span>Rashi script <small>Use the Rashi typeface</small></span>
         <input
           type="checkbox"
           checked={useRashiFont}
           onChange={(e) => onRashiFontChange(e.target.checked)}
         />
-        Rashi script
       </label>
       {useRashiFont && (
         <label className={styles.rashiSizeLabel}>
@@ -287,15 +321,10 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
       )}
 
       {parashaLoaded && onSeferTorahModeToggle && (
-        <button
-          className={[styles.seferTorahBtn, seferTorahMode ? styles.seferTorahBtnActive : ''].filter(Boolean).join(' ')}
-          onClick={onSeferTorahModeToggle}
-          title={seferTorahMode ? 'Return to normal view' : 'Sefer Torah view'}
-          aria-label={seferTorahMode ? 'Return to normal view' : 'Sefer Torah view'}
-          aria-pressed={seferTorahMode}
-        >
-          📜
-        </button>
+        <label className={styles.rashiCheckbox}>
+          <span>Sefer Torah view <small>Read in scroll layout</small></span>
+          <input type="checkbox" checked={!!seferTorahMode} onChange={onSeferTorahModeToggle} />
+        </label>
       )}
 
       {seferTorahMode && (
@@ -307,14 +336,14 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
             <button type="button" className={styles.seferTorahBtn} aria-label="Increase font size" disabled={scrollFontScale >= MAX_SCROLL_FONT_SCALE} onClick={() => onScrollFontScaleChange(Math.min(MAX_SCROLL_FONT_SCALE, scrollFontScale + SCROLL_FONT_SCALE_STEP))}>+</button>
           </div>
           <label className={styles.rashiCheckbox}>
+            <span>Hide vowels and cantillation</span>
             <input type="checkbox" checked={hideScrollMarks} onChange={(e) => onHideScrollMarksChange(e.target.checked)} />
-            Hide vowels and cantillation
           </label>
           {hideScrollMarks && (
             <>
               <label className={styles.rashiCheckbox}>
+                <span>Reveal after a delay</span>
                 <input type="checkbox" checked={delayedScrollMarks} onChange={(e) => onDelayedScrollMarksChange(e.target.checked)} />
-                Reveal after a delay
               </label>
               {delayedScrollMarks && (
                 <label className={styles.rashiSizeLabel}>
@@ -338,57 +367,61 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
           )}
         </>
       )}
-
+      </div>
+      <div className={styles.optionsGroup}>
+      <div className={styles.groupTitle}>Study aids</div>
       {onRevealAllTaamimToggle && (
-        <button
-          className={[styles.seferTorahBtn, revealAllTaamim ? styles.seferTorahBtnActive : ''].filter(Boolean).join(' ')}
-          onClick={onRevealAllTaamimToggle}
-          disabled={!!seferTorahMode && hideScrollMarks}
+        <label className={styles.rashiCheckbox}
           title={seferTorahMode && hideScrollMarks ? 'Turn off hidden marks to reveal all' : revealAllTaamim ? 'Return to normal view' : 'Show all cantillation marks'}
-          aria-pressed={revealAllTaamim}
         >
-          {revealAllTaamim ? 'Hide' : 'Show all'}
-        </button>
+          <span>Show all cantillation <small>{seferTorahMode && hideScrollMarks ? 'Turn off hidden marks to reveal all' : 'Reveal all marks'}</small></span>
+          <input type="checkbox" checked={!!revealAllTaamim} onChange={onRevealAllTaamimToggle} disabled={!!seferTorahMode && hideScrollMarks} />
+        </label>
       )}
 
       {onShowShvaNaChange && (
         <label className={styles.rashiCheckbox} title="Mark vocal shva in study view">
+          <span>Vocal shva</span>
           <input
             type="checkbox"
             checked={!!showShvaNa}
             onChange={(e) => onShowShvaNaChange(e.target.checked)}
           />
-          Vocal shva
         </label>
       )}
 
       {onShowTaamVideoChange && (
         <label className={styles.rashiCheckbox} title="Show cantillation hand-sign videos">
+          <span>Hand-sign video</span>
           <input
             type="checkbox"
             checked={!!showTaamVideo}
             onChange={(e) => onShowTaamVideoChange(e.target.checked)}
           />
-          Hand-sign video
         </label>
       )}
-      {parashaLoaded && currentParashaName && currentBook && (
-        <HighlightedVersesDialog parashaName={currentParashaName} words={words} bookName={currentBook} highlightedWords={highlightedWords} />
-      )}
+      </div>
       </div>
       </details>
-
-      {currentBook && currentChapter != null && currentVerse != null && (
-        <a
-          className={styles.sefariaLinkBtn}
-          href={sefariaUrl(currentBook, currentChapter, currentVerse)}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={`Open in Sefaria: ${currentBook} ${currentChapter}:${currentVerse}`}
-        >
-          🔗 Sefaria
-        </a>
+      </div>
+      {parashaLoaded && (
+        <div className={styles.toolbarBottom}>
+          {currentParashaIndex >= 0 && (
+          <div className={styles.parashaNavigation} role="group" aria-label="Parasha navigation">
+            <button type="button" className={styles.parashaNavBtn} onClick={() => loadParasha(parashot[currentParashaIndex - 1])} disabled={currentParashaIndex === 0}>
+              ‹ Previous parasha
+            </button>
+            <button type="button" className={styles.parashaNavBtn} onClick={() => loadParasha(parashot[currentParashaIndex + 1])} disabled={currentParashaIndex === parashot.length - 1}>
+              Next parasha ›
+            </button>
+          </div>
+          )}
+          {currentParashaName && currentBook && (
+            <HighlightedVersesDialog parashaName={currentParashaName} words={words} bookName={currentBook} highlightedWords={highlightedWords} />
+          )}
+        </div>
       )}
-    </div>
+      </div>
+    </nav>
   )
 }

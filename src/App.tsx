@@ -41,7 +41,9 @@ function getVerseKeyAtIndex(words: Word[], index: number): string | null {
 
 export default function App() {
   const isBookmarksPage = window.location.pathname === '/bookmarks'
-  const [settingsExpanded, setSettingsExpanded] = useState(() => window.matchMedia('(min-width: 641px)').matches)
+  const [settingsExpanded, setSettingsExpanded] = useState(true)
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
+  const headerRef = useRef<HTMLElement>(null)
   const [words, setWords] = useState<Word[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -83,6 +85,15 @@ export default function App() {
   const [bookmarksLoadFailed, setBookmarksLoadFailed] = useState(false)
   const bookmarksRef = useRef<VerseBookmark[]>([])
   const bookmarkRevisionRef = useRef(0)
+
+  useEffect(() => {
+    if (!headerMenuOpen) return
+    const closeOutside = (event: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) setHeaderMenuOpen(false)
+    }
+    document.addEventListener('mousedown', closeOutside)
+    return () => document.removeEventListener('mousedown', closeOutside)
+  }, [headerMenuOpen])
 
   // Initial playback speed: load from user profile or anonymous localStorage
   const [initialSpeed] = useState<number>(() => {
@@ -217,6 +228,7 @@ export default function App() {
         target.tagName === 'SELECT' ||
         target.tagName === 'BUTTON' ||
         target.tagName === 'A' ||
+        target.tagName === 'SUMMARY' ||
         target.isContentEditable
       ) return
       if (e.code === 'Space') {
@@ -636,30 +648,27 @@ export default function App() {
 
   return (
     <div className={styles.app}>
-      <header className={styles.header}>
+      <header className={styles.header} ref={headerRef} onKeyDown={(event) => {
+        if (event.key === 'Escape' && headerMenuOpen) {
+          setHeaderMenuOpen(false)
+          document.getElementById('header-menu-toggle')?.focus()
+        }
+      }}>
         <div className={styles.headerStart}>
-          <h1 className={styles.title}>Leining App</h1>
-          {!isBookmarksPage && (
-            <button type="button" className={styles.bookmarkStar} disabled={!bookmarksReady || !activeBookmark || isRashiMode || loading || !!error}
-              aria-label={isBookmarked ? 'Remove verse from favorites' : 'Add verse to favorites'} aria-pressed={isBookmarked}
-              title={isBookmarked ? 'Remove verse from favorites' : 'Add verse to favorites'}
-              onClick={() => { if (activeBookmark) setBookmark(activeBookmark, !isBookmarked) }}>
-              {isBookmarked ? '★' : '☆'}
-            </button>
-          )}
+          <h1 className={styles.title}><span className={styles.brandIcon} aria-hidden="true">א</span> Leining App</h1>
           <a className={styles.bookmarksLink} href={isBookmarksPage ? '/' : '/bookmarks'} onClick={isBookmarksPage ? returnToReading : openFavorites}>
-            {isBookmarksPage ? 'Return to reading' : 'Favorites ★'}
-          </a>
-          <a
-            href="https://myshiurim.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${styles.siteLink} ${!settingsExpanded ? styles.settingsCollapsed : ''}`}
-          >
-            myshiurim.com
+            {isBookmarksPage ? 'Return to reading' : '☆ Favorites'}
           </a>
         </div>
-        <div id="header-options" className={`${styles.headerEnd} ${!settingsExpanded ? styles.settingsCollapsed : ''}`}>
+        <button id="header-menu-toggle" type="button" className={styles.mobileMenuToggle} aria-expanded={headerMenuOpen}
+          aria-controls="header-options" aria-label="Account and appearance"
+          onClick={() => setHeaderMenuOpen((open) => !open)}>
+          ☰
+        </button>
+        <div id="header-options" className={`${styles.headerEnd} ${!headerMenuOpen ? styles.mobileMenuClosed : ''}`}>
+          <a href="https://myshiurim.com" target="_blank" rel="noopener noreferrer" className={styles.siteLink}>
+            myshiurim.com ↗
+          </a>
           {currentUser ? (
             <div className={styles.userInfo}>
               <span className={styles.userName}>👤 {getUserName()}</span>
@@ -685,15 +694,17 @@ export default function App() {
             />
           </label>
         </div>
-        <button
+        {!isBookmarksPage && <button
           type="button"
           className={styles.settingsToggle}
           aria-expanded={settingsExpanded}
-          aria-controls={isBookmarksPage ? 'header-options' : 'header-options navigation-options'}
+          aria-controls="navigation-options"
+          aria-label={settingsExpanded ? 'Hide controls' : 'Show controls'}
           onClick={() => setSettingsExpanded((expanded) => !expanded)}
         >
-          {settingsExpanded ? 'Close settings ▲' : 'Settings ▼'}
-        </button>
+          <span className={styles.desktopLabel}>{settingsExpanded ? 'Hide controls' : 'Show controls'}</span>
+          <span className={styles.mobileLabel} aria-hidden="true">{settingsExpanded ? 'Hide' : 'Show'}</span>
+        </button>}
       </header>
 
       {syncError && <div className={styles.syncError} role="alert">Sign-in or sync error: {syncError} <button onClick={() => window.location.reload()}>Retry</button></div>}
@@ -755,6 +766,14 @@ export default function App() {
         onShowTaamVideoChange={handleTaamVideoChange}
         words={words}
         highlightedWords={highlightedWords}
+        bookmarkAction={
+          <button type="button" className={styles.bookmarkStar} disabled={!bookmarksReady || !activeBookmark || isRashiMode || loading || !!error}
+            aria-label={isBookmarked ? 'Remove verse from favorites' : 'Add verse to favorites'} aria-pressed={isBookmarked}
+            title={isBookmarked ? 'Remove verse from favorites' : 'Add verse to favorites'}
+            onClick={() => { if (activeBookmark) setBookmark(activeBookmark, !isBookmarked) }}>
+            {isBookmarked ? '★ Saved' : '☆ Save verse'}
+          </button>
+        }
       />
       </div>
 
