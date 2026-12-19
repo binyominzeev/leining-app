@@ -9,8 +9,10 @@
 }
 
 .dialog {
-  width: min(850px, 90vw);
-  max-height: 85vh;
+  width: min(850px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 20px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   background: var(--bg-secondary);
@@ -47,6 +49,13 @@
   gap: 8px;
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 .selector select {
   padding: 6px;
   border: 1px solid var(--input-border);
@@ -74,4 +83,45 @@
 
 .highlighted {
   border-bottom: 2px solid rgba(255, 180, 0, 0.7);
+}
+
+.printView {
+  display: none;
+}
+
+@media print {
+  .printView {
+    display: block;
+    color: #000;
+  }
+
+  .printView h1 {
+    font: bold 18pt sans-serif;
+  }
+
+  .printSection {
+    margin-top: 20pt;
+  }
+
+  .printSection h2 {
+    font: bold 14pt sans-serif;
+    break-after: avoid;
+  }
+
+  .printView .verses {
+    margin-top: 8pt;
+  }
+
+  .printView .verse {
+    break-inside: avoid;
+    border-color: #aaa;
+  }
+
+  .printView .reference {
+    color: #333;
+  }
+
+  .printView .highlighted {
+    border-color: #000;
+  }
 }
