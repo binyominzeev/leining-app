@@ -28,12 +28,12 @@ export async function fetchSefariaText(ref: string): Promise<SefariaTextResponse
  * Aliyah 1 has no printed label (it is the start of the reading).
  */
 export const ALIYAH_LABELS: Record<number, string> = {
-  2: 'Second',
-  3: 'Third',
-  4: 'Fourth',
-  5: 'Fifth',
-  6: 'Sixth',
-  7: 'Seventh',
+  2: 'שני',
+  3: 'שלישי',
+  4: 'רביעי',
+  5: 'חמישי',
+  6: 'שישי',
+  7: 'שביעי',
   8: 'Maftir',
 }
 
