@@ -34,7 +34,7 @@ export const ALIYAH_LABELS: Record<number, string> = {
   5: 'חמישי',
   6: 'שישי',
   7: 'שביעי',
-  8: 'Maftir',
+  8: 'מפטיר',
 }
 
 export type AliyahMarker = {
