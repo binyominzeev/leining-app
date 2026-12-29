@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ReadingPosition, VerseBookmark, Word } from './types'
 import { parseVerseText, parseSefariaResponse, insertAliyahMarkers } from './utils/hebrew'
-import { fetchSefariaText, fetchAliyot, parseAliyotRefs, fetchParashot, STATIC_PARASHOT, TANACH_BOOKS } from './utils/sefaria'
+import { fetchSefariaText, fetchAliyot, parseAliyotRefs, fetchParashot, isTextAvailableOffline, STATIC_PARASHOT, TANACH_BOOKS } from './utils/sefaria'
 import { savePosition, loadPosition, saveHighlights, loadHighlights, saveSpeed, loadSpeed } from './utils/storage'
 import { getCurrentUser, getUserName, initializeAuth, login, loadUserData, saveUserData, logoutUser, loadUserBookmarks, saveBookmarkChange } from './utils/auth'
 import { bookmarkKey, isVerseBookmark, loadLocalBookmarks, saveLocalBookmarks } from './utils/bookmarks'
@@ -46,6 +46,7 @@ export default function App() {
   const headerRef = useRef<HTMLElement>(null)
   const [words, setWords] = useState<Word[]>([])
   const [loading, setLoading] = useState(false)
+  const [offlineReady, setOfflineReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [bookInfo, setBookInfo] = useState({ book: '', chapter: 1, startVerse: 1 })
   const [currentParashaName, setCurrentParashaName] = useState<string | null>(null)
@@ -72,12 +73,14 @@ export default function App() {
   const [showShvaNa, setShowShvaNa] = useState(false)
   const [showTaamVideo, setShowTaamVideo] = useState(() => localStorage.getItem(TAAM_VIDEO_STORAGE_KEY) === '1')
   const [currentUser, setCurrentUser] = useState<string | null>(null)
+  const [online, setOnline] = useState(navigator.onLine)
   const [authReady, setAuthReady] = useState(false)
   const [profileReady, setProfileReady] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(() => {
     if (!sessionStorage.getItem('leining_auth_expired')) return null
     return 'Your session has expired. Please sign in again.'
   })
+  const [queueSyncError, setQueueSyncError] = useState<string | null>(null)
   const [initialPosition, setInitialPosition] = useState<ReadingPosition | null>(null)
   const [practiceSession, setPracticeSession] = useState<PracticeSession | null>(null)
   const [bookmarks, setBookmarks] = useState<VerseBookmark[]>([])
@@ -85,6 +88,17 @@ export default function App() {
   const [bookmarksLoadFailed, setBookmarksLoadFailed] = useState(false)
   const bookmarksRef = useRef<VerseBookmark[]>([])
   const bookmarkRevisionRef = useRef(0)
+  const offlineCheckRef = useRef(0)
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
 
   useEffect(() => {
     if (!headerMenuOpen) return
@@ -257,7 +271,9 @@ export default function App() {
   }, [])
 
   const loadText = useCallback(async (ref: string, book: string, chapter: number, startVerse: number, parashaName?: string, aliyotRefs?: string[]): Promise<Word[] | null> => {
+    const offlineCheck = ++offlineCheckRef.current
     setLoading(true)
+    setOfflineReady(false)
     setError(null)
     try {
       const [data, aliyot] = await Promise.all([
@@ -299,6 +315,11 @@ export default function App() {
       currentParashaNameRef.current = parashaName ?? null
       lastUrlVerseRef.current = null
       setCurrentWordIndex(0)
+      isTextAvailableOffline(ref).then((ready) => {
+        if (offlineCheck === offlineCheckRef.current) setOfflineReady(ready)
+      }).catch((err: unknown) => {
+        console.error('Could not check offline availability:', err)
+      })
       return parsed
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load text.')
@@ -312,9 +333,11 @@ export default function App() {
     let active = true
     sessionStorage.removeItem('leining_auth_expired')
     const onSyncError = (event: Event) => {
-      setSyncError((event as CustomEvent<string>).detail)
+      setQueueSyncError((event as CustomEvent<string>).detail)
     }
+    const onSyncSuccess = () => setQueueSyncError(null)
     window.addEventListener('leining-sync-error', onSyncError)
+    window.addEventListener('leining-sync-success', onSyncSuccess)
     const onSessionExpired = () => window.location.reload()
     window.addEventListener('leining-session-expired', onSessionExpired)
     initializeAuth().then(async (user) => {
@@ -348,6 +371,7 @@ export default function App() {
     return () => {
       active = false
       window.removeEventListener('leining-sync-error', onSyncError)
+      window.removeEventListener('leining-sync-success', onSyncSuccess)
       window.removeEventListener('leining-session-expired', onSessionExpired)
     }
   }, [setSpeed])
@@ -487,10 +511,17 @@ export default function App() {
     const next = new Set(highlightedWordsRef.current)
     if (next.has(wordKey)) next.delete(wordKey)
     else next.add(wordKey)
+    try {
+      if (currentUser && profileReady) saveUserData(currentUser, { highlights: [...next] })
+      else if (!currentUser) saveHighlights(next)
+      else throw new Error('Your profile is not ready.')
+    } catch (err) {
+      console.error('Failed to save highlight:', err)
+      setSyncError('Could not save the highlight on this device.')
+      return
+    }
     highlightedWordsRef.current = next
     setHighlightedWords(next)
-    if (currentUser && profileReady) saveUserData(currentUser, { highlights: [...next] })
-    else if (!currentUser) saveHighlights(next)
   }, [currentUser, profileReady])
 
   const setBookmark = useCallback((bookmark: VerseBookmark, saved: boolean) => {
@@ -707,7 +738,12 @@ export default function App() {
         </button>}
       </header>
 
+      {!online && authReady && (!currentUser || profileReady) && <div className={styles.practiceBanner} role="status">
+        {currentUser ? 'Offline: changes are saved on this device and will sync when the connection returns.' : 'Offline: highlights are saved on this device.'}
+      </div>}
+      {online && offlineReady && <div className={styles.practiceBanner} role="status">Reading text saved for offline use on this device.</div>}
       {syncError && <div className={styles.syncError} role="alert">Sign-in or sync error: {syncError} <button onClick={() => window.location.reload()}>Retry</button></div>}
+      {queueSyncError && <div className={styles.syncError} role="alert">Sync error: {queueSyncError} <button onClick={() => window.location.reload()}>Retry</button></div>}
       {inPractice && practiceSession && (
         <div className={styles.practiceBanner} role="status">
           <span><strong>Favorites practice</strong> · Return to: {practiceSession.originLabel}</span>

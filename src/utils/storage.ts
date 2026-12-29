@@ -5,11 +5,7 @@ const HIGHLIGHTS_STORAGE_KEY = 'leining_highlights'
 const SPEED_STORAGE_KEY = 'leining_wpm'
 
 export function saveHighlights(highlighted: Set<string>): void {
-  try {
-    localStorage.setItem(HIGHLIGHTS_STORAGE_KEY, JSON.stringify([...highlighted]))
-  } catch {
-    // ignore storage errors
-  }
+  localStorage.setItem(HIGHLIGHTS_STORAGE_KEY, JSON.stringify([...highlighted]))
 }
 
 export function loadHighlights(): Set<string> {

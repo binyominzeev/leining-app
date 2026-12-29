@@ -22,6 +22,12 @@ Verse bookmarks are independent of word highlights and use the same book, chapte
 
 The highlighted-verses list is available for a loaded parasha when its seven aliyah divisions are available. It includes the full text of matching verses and retains the word highlights; the overlapping maftir verses are included in the seventh aliyah. Choose **Print all aliyot** in the dialog to print the highlighted verses for all seven aliyot in separate sections.
 
+### Offline reading
+
+On the production site (HTTPS or localhost), open the app and load the desired parasha while online before travelling. Wait for the “Reading text saved for offline use” message. The service worker saves the app, requested Sefaria texts and aliyah information on this device. Test the desired reading in airplane mode before departure; unvisited readings and hand-sign videos are not guaranteed to be available offline. Browser storage may be cleared or evicted by the browser.
+
+Signed-in users must load their profile online on the same device first. Offline changes are queued on that device and retried when the app is open and the connection returns. Anonymous highlights stay on the device and do not sync. Highlights are synchronized as a complete list, so avoid editing them on another device until the offline device has synced.
+
 Highlight statistics compares each highlighted row's percentage with the distribution of all highlighted aliyot in the individual parashot: green means relatively easy, amber intermediate, and red relatively hard. The comparison uses the lower and upper thirds of the percentile distribution, with ties sharing a rank; an unhighlighted row is not rated. Combined readings are compared to the same individual-parasha baseline, since saved highlights do not record which division was used. The public Torah text and aliyah divisions are loaded from Sefaria when needed; the comparison is calculated locally without sending highlights to Sefaria.
 
 Opening a favorite starts a tab-local practice session without changing the saved reading position. The practice banner shows the return location; choose **Return to reading** to restore it, or **Continue here** to make the current practice position the saved reading position.

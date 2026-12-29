@@ -1,5 +1,15 @@
 const BASE_URL = 'https://www.sefaria.org/api'
 
+function textUrl(ref: string): string {
+  return `${BASE_URL}/texts/${encodeURIComponent(ref)}?lang=he&context=0&pad=0`
+}
+
+export async function isTextAvailableOffline(ref: string): Promise<boolean> {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller || !('caches' in window)) return false
+  const cache = await caches.open('leining-sefaria-v1')
+  return !!(await cache.match(textUrl(ref)))
+}
+
 export type SefariaTextResponse = {
   he: string | string[] | string[][]
   heVersionTitle?: string
@@ -14,8 +24,7 @@ export type SefariaTextResponse = {
  * lang=he fetches only Hebrew text.
  */
 export async function fetchSefariaText(ref: string, signal?: AbortSignal): Promise<SefariaTextResponse> {
-  const url = `${BASE_URL}/texts/${encodeURIComponent(ref)}?lang=he&context=0&pad=0`
-  const response = await fetch(url, { signal })
+  const response = await fetch(textUrl(ref), { signal })
   if (!response.ok) {
     throw new Error(`Sefaria API error: ${response.status} ${response.statusText}`)
   }

@@ -10,6 +10,7 @@ const VERIFIER_KEY = 'leining_oidc_verifier'
 const STATE_KEY = 'leining_oidc_state'
 const RETURN_KEY = 'leining_oidc_return'
 const PENDING_PREFIX = 'leining_oidc_pending:'
+const PROFILE_PREFIX = 'leining_oidc_profile:'
 const BOOKMARK_PENDING_PREFIX = 'leining_bookmark_pending:'
 
 export type UserData = {
@@ -190,7 +191,14 @@ async function initialize(): Promise<string | null> {
   if (accessToken) {
     const exp = claims(accessToken).exp
     if (!exp || exp * 1000 - Date.now() < 60000) {
-      if (refreshToken) await refreshAccessToken()
+      if (refreshToken) {
+        try {
+          await refreshAccessToken()
+        } catch (error) {
+          if (!(error instanceof TypeError)) throw error
+          console.warn('Token refresh unavailable; using the saved session offline.', error)
+        }
+      }
       else if (!exp || exp * 1000 <= Date.now()) {
         logoutUser()
         return null
@@ -250,13 +258,24 @@ export async function flushUserData(user: string): Promise<void> {
 
 export function saveUserData(user: string, data: Pending): void {
   localStorage.setItem(PENDING_PREFIX + user, JSON.stringify({ ...readPending(user), ...data }))
+  const profile = localStorage.getItem(PROFILE_PREFIX + user)
+  if (profile) localStorage.setItem(PROFILE_PREFIX + user, JSON.stringify({ ...JSON.parse(profile), ...data }))
   flushUserData(user).catch(reportError)
 }
 
 export async function loadUserData(user: string): Promise<UserData> {
-  await flushUserData(user)
-  const response = await api('/user/data')
-  const data = await readJson<UserData>(response)
+  let data: UserData
+  try {
+    await flushUserData(user)
+    const response = await api('/user/data')
+    data = { ...await readJson<UserData>(response), ...readPending(user) }
+    localStorage.setItem(PROFILE_PREFIX + user, JSON.stringify(data))
+  } catch (error) {
+    const profile = localStorage.getItem(PROFILE_PREFIX + user)
+    if (!(error instanceof TypeError) || !profile) throw error
+    data = { ...JSON.parse(profile) as UserData, ...readPending(user) }
+    console.warn('Using the saved profile while synchronization is unavailable.', error)
+  }
   if (!validScrollFontScale(data.scrollFontScale)) {
     throw new Error('Invalid scroll font size from server; update the API backend')
   }
@@ -316,18 +335,21 @@ export async function loadUserBookmarks(user: string): Promise<VerseBookmark[]> 
   return [...merged.values()]
 }
 
+function retrySync(user: string): void {
+  Promise.all([flushUserData(user), flushBookmarks(user)]).then(() => {
+    window.dispatchEvent(new Event('leining-sync-success'))
+  }).catch(reportError)
+}
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !accessToken) return
   const exp = claims(accessToken).exp
   if (refreshToken && (!exp || exp * 1000 - Date.now() < 60000)) refreshAccessToken().catch(reportError)
   const user = getCurrentUser()
-  if (user) {
-    flushUserData(user).catch(reportError)
-    flushBookmarks(user).catch(reportError)
-  }
+  if (user) retrySync(user)
 })
 
 window.addEventListener('online', () => {
   const user = getCurrentUser()
-  if (user) flushBookmarks(user).catch(reportError)
+  if (user) retrySync(user)
 })
