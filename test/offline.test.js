@@ -27,8 +27,9 @@ test('signed-in profile and queued highlights survive offline reload and sync on
   }
   let online = true
   let remote = { highlights: ['old'], wpm: 75, position: null, scrollFontScale: 100 }
-  globalThis.fetch = async (_url, options = {}) => {
+  globalThis.fetch = async (url, options = {}) => {
     if (!online) throw new TypeError('Network unavailable')
+    if (url.endsWith('/user/bookmarks')) return new Response('[]', { headers: { 'content-type': 'application/json' } })
     if (options.method === 'PUT') remote = { ...remote, ...JSON.parse(options.body) }
     return new Response(JSON.stringify(remote), { headers: { 'content-type': 'application/json' } })
   }
@@ -53,6 +54,15 @@ test('signed-in profile and queued highlights survive offline reload and sync on
   assert.equal(await reloaded.initializeAuth(), 'alice')
   assert.deepEqual((await reloaded.loadUserData('alice')).highlights, ['new'])
   assert.deepEqual(remote.highlights, ['old'])
+  const errors = []
+  globalThis.window.addEventListener('leining-sync-error', (event) => errors.push(event.detail))
+  const verse = { book: 'Genesis', chapter: 1, verse: 1 }
+  reloaded.saveBookmarkChange('alice', verse, true)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(await reloaded.loadUserBookmarks('alice'), [verse])
+  assert.deepEqual(errors, [])
+  store.delete('leining_bookmark_pending:alice')
+  assert.deepEqual(await reloaded.loadUserBookmarks('alice'), [verse])
   online = true
   globalThis.window.dispatchEvent(new Event('online'))
   await new Promise((resolve) => setImmediate(resolve))
@@ -76,6 +86,7 @@ test('service worker caches public reading data and never intercepts account req
     self: {
       location: { origin: 'https://app.test' },
       clients: { claim: async () => {} },
+      skipWaiting: async () => {},
       addEventListener: (name, handler) => { handlers[name] = handler },
     },
     caches: { open: async () => cache, keys: async () => [], delete: async () => true },

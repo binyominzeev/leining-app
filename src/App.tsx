@@ -3,7 +3,7 @@ import type { ReadingPosition, VerseBookmark, Word } from './types'
 import { parseVerseText, parseSefariaResponse, insertAliyahMarkers } from './utils/hebrew'
 import { fetchSefariaText, fetchAliyot, parseAliyotRefs, fetchParashot, isTextAvailableOffline, STATIC_PARASHOT, TANACH_BOOKS } from './utils/sefaria'
 import { savePosition, loadPosition, saveHighlights, loadHighlights, saveSpeed, loadSpeed } from './utils/storage'
-import { getCurrentUser, getUserName, initializeAuth, login, loadUserData, saveUserData, logoutUser, loadUserBookmarks, saveBookmarkChange } from './utils/auth'
+import { getCurrentUser, getUserName, initializeAuth, login, loadUserData, saveUserData, logoutUser, loadUserBookmarks, saveBookmarkChange, isNetworkError } from './utils/auth'
 import { bookmarkKey, isVerseBookmark, loadLocalBookmarks, saveLocalBookmarks } from './utils/bookmarks'
 import { initializePracticeSession, writePracticeSession, type PracticeSession } from './utils/practice'
 import { updateUrl, parseCurrentUrl } from './utils/url'
@@ -364,7 +364,7 @@ export default function App() {
       console.error('Authentication initialization failed:', err)
       if (active) {
         setCurrentUser(getCurrentUser())
-        setSyncError(err instanceof Error ? err.message : String(err))
+        if (!isNetworkError(err)) setSyncError(err instanceof Error ? err.message : String(err))
         setAuthReady(true)
       }
     })
@@ -413,9 +413,11 @@ export default function App() {
       })
     }
     document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
     return () => {
       active = false
       document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
     }
   }, [currentUser, bookmarksReady])
 
@@ -709,7 +711,7 @@ export default function App() {
             <button className={styles.authBtn} disabled={!authReady} onClick={() => {
               login().catch((err: unknown) => {
                 console.error('Login failed:', err)
-                setSyncError(err instanceof Error ? err.message : String(err))
+                if (!isNetworkError(err)) setSyncError(err instanceof Error ? err.message : String(err))
               })
             }}>
               👤 Sign in with Pocket ID
@@ -738,10 +740,6 @@ export default function App() {
         </button>}
       </header>
 
-      {!online && authReady && (!currentUser || profileReady) && <div className={styles.practiceBanner} role="status">
-        {currentUser ? 'Offline: changes are saved on this device and will sync when the connection returns.' : 'Offline: highlights are saved on this device.'}
-      </div>}
-      {online && offlineReady && <div className={styles.practiceBanner} role="status">Reading text saved for offline use on this device.</div>}
       {syncError && <div className={styles.syncError} role="alert">Sign-in or sync error: {syncError} <button onClick={() => window.location.reload()}>Retry</button></div>}
       {queueSyncError && <div className={styles.syncError} role="alert">Sync error: {queueSyncError} <button onClick={() => window.location.reload()}>Retry</button></div>}
       {inPractice && practiceSession && (
@@ -754,6 +752,7 @@ export default function App() {
           </div>
         </div>
       )}
+      {authReady && currentUser && !profileReady && !syncError && <div className={styles.loading}>Connect to the internet once to load your profile.</div>}
       {authReady && (!currentUser || profileReady) && <div className={styles.workspace}>
       {isBookmarksPage ? (
         <BookmarksPage bookmarks={bookmarks} ready={bookmarksReady} loadFailed={bookmarksLoadFailed} onRemove={(bookmark) => setBookmark(bookmark, false)} />
@@ -908,6 +907,10 @@ export default function App() {
       </div>}
 
       <footer className={styles.footer}>
+        <span className={styles.connectionStatus} role="status"
+          title={!online ? 'Changes are saved on this device' : offlineReady ? 'Reading text saved for offline use' : undefined}>
+          {!online ? '✈︎ Offline' : offlineReady ? '✓ Saved' : ''}
+        </span>
         <a
           href="https://www.sefaria.org"
           target="_blank"

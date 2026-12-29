@@ -24,7 +24,7 @@ The highlighted-verses list is available for a loaded parasha when its seven ali
 
 ### Offline reading
 
-On the production site (HTTPS or localhost), open the app and load the desired parasha while online before travelling. Wait for the “Reading text saved for offline use” message. The service worker saves the app, requested Sefaria texts and aliyah information on this device. Test the desired reading in airplane mode before departure; unvisited readings and hand-sign videos are not guaranteed to be available offline. Browser storage may be cleared or evicted by the browser.
+On the production site (HTTPS or localhost), open the app and load the desired parasha while online before travelling. Wait for the small “✓ Saved” mark in the footer (it reads “✈︎ Offline” without a connection). The service worker saves the app, requested Sefaria texts and aliyah information on this device. Test the desired reading in airplane mode before departure; unvisited readings and hand-sign videos are not guaranteed to be available offline. Browser storage may be cleared or evicted by the browser.
 
 Signed-in users must load their profile online on the same device first. Offline changes are queued on that device and retried when the app is open and the connection returns. Anonymous highlights stay on the device and do not sync. Highlights are synchronized as a complete list, so avoid editing them on another device until the offline device has synced.
 

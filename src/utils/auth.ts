@@ -11,6 +11,7 @@ const STATE_KEY = 'leining_oidc_state'
 const RETURN_KEY = 'leining_oidc_return'
 const PENDING_PREFIX = 'leining_oidc_pending:'
 const PROFILE_PREFIX = 'leining_oidc_profile:'
+const BOOKMARK_CACHE_PREFIX = 'leining_bookmark_cache:'
 const BOOKMARK_PENDING_PREFIX = 'leining_bookmark_pending:'
 
 export type UserData = {
@@ -104,7 +105,13 @@ function applyTokens(tokens: Tokens, freshLogin = false): void {
   scheduleRefresh()
 }
 
+export function isNetworkError(error: unknown): boolean {
+  return error instanceof TypeError && /fetch|network|load failed/i.test(error.message)
+}
+
 function reportError(error: unknown): void {
+  // Being offline is expected: queued changes are retried later.
+  if (isNetworkError(error)) return
   console.error('Authentication or synchronization error:', error)
   window.dispatchEvent(new CustomEvent('leining-sync-error', { detail: error instanceof Error ? error.message : String(error) }))
 }
@@ -320,19 +327,39 @@ export function saveBookmarkChange(user: string, bookmark: VerseBookmark, saved:
   const changes = readPendingBookmarks(user).filter((item) => bookmarkKey(item) !== bookmarkKey(bookmark))
   changes.push({ ...bookmark, saved })
   localStorage.setItem(BOOKMARK_PENDING_PREFIX + user, JSON.stringify(changes))
+  cacheBookmarks(user, applyBookmarkChanges(readCachedBookmarks(user), changes))
   flushBookmarks(user).catch(reportError)
 }
 
-export async function loadUserBookmarks(user: string): Promise<VerseBookmark[]> {
-  await flushBookmarks(user)
-  const response = await api('/user/bookmarks')
-  const bookmarks = parseBookmarks(await readJson<unknown>(response))
+function readCachedBookmarks(user: string): VerseBookmark[] {
+  const raw = localStorage.getItem(BOOKMARK_CACHE_PREFIX + user)
+  return raw ? parseBookmarks(JSON.parse(raw)) : []
+}
+
+function cacheBookmarks(user: string, bookmarks: VerseBookmark[]): void {
+  localStorage.setItem(BOOKMARK_CACHE_PREFIX + user, JSON.stringify(bookmarks))
+}
+
+function applyBookmarkChanges(bookmarks: VerseBookmark[], changes: BookmarkChange[]): VerseBookmark[] {
   const merged = new Map(bookmarks.map((bookmark) => [bookmarkKey(bookmark), bookmark]))
-  for (const change of readPendingBookmarks(user)) {
+  for (const change of changes) {
     if (change.saved) merged.set(bookmarkKey(change), { book: change.book, chapter: change.chapter, verse: change.verse })
     else merged.delete(bookmarkKey(change))
   }
   return [...merged.values()]
+}
+
+export async function loadUserBookmarks(user: string): Promise<VerseBookmark[]> {
+  try {
+    await flushBookmarks(user)
+    const response = await api('/user/bookmarks')
+    const bookmarks = applyBookmarkChanges(parseBookmarks(await readJson<unknown>(response)), readPendingBookmarks(user))
+    cacheBookmarks(user, bookmarks)
+    return bookmarks
+  } catch (error) {
+    if (!isNetworkError(error)) throw error
+    return applyBookmarkChanges(readCachedBookmarks(user), readPendingBookmarks(user))
+  }
 }
 
 function retrySync(user: string): void {

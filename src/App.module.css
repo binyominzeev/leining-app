@@ -96,6 +96,15 @@
   font-weight: 600;
 }
 
+.connectionStatus {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
 .settingsToggle {
   display: block;
   padding: 5px 10px;
@@ -355,6 +364,7 @@
 }
 
 .footer {
+  position: relative;
   background: var(--bg-secondary);
   border-top: 1px solid var(--border-color);
   padding: 8px 20px;

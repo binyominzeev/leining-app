@@ -4,7 +4,8 @@ const DATA_CACHE = 'leining-sefaria-v1'
 const SHELL_ASSETS = '__SHELL_ASSETS__'
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS)))
+  // Apply updates without requiring every open tab to be closed first.
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting()))
 })
 
 self.addEventListener('activate', (event) => {
