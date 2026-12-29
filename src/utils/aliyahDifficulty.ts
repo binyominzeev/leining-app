@@ -1,0 +1,79 @@
+import type { Word } from '../types'
+
+export type AliyahReference = {
+  book: string
+  startChapter: number
+  startVerse: number
+  endChapter: number
+  endVerse: number
+}
+
+export function parseAliyahReference(ref: string): AliyahReference {
+  const match = ref.match(/^(.+?) (\d+):(\d+)[-–](?:(\d+):)?(\d+)$/)
+  if (!match) throw new Error(`Invalid aliyah reference: ${ref}`)
+  const [, book, startChapter, startVerse, endChapter, endVerse] = match
+  const result = {
+    book,
+    startChapter: Number(startChapter),
+    startVerse: Number(startVerse),
+    endChapter: Number(endChapter ?? startChapter),
+    endVerse: Number(endVerse),
+  }
+  if (!result.startChapter || !result.startVerse || !result.endChapter || !result.endVerse ||
+      result.endChapter < result.startChapter || (result.endChapter === result.startChapter && result.endVerse < result.startVerse)) {
+    throw new Error(`Invalid aliyah reference: ${ref}`)
+  }
+  return result
+}
+
+export function getHistoricalPercentages(
+  books: { book: string; words: Word[]; wordKeys: Map<number, string> }[],
+  references: AliyahReference[],
+  highlightedWords: Set<string>,
+): number[] {
+  const verses = new Map<string, { chapter: number; verse: number; total: number; highlighted: number }[]>()
+  for (const { book, words, wordKeys } of books) {
+    const bookVerses = new Map<string, { chapter: number; verse: number; total: number; highlighted: number }>()
+    for (const word of words) {
+      if (word.breakType || word.chapter === undefined || word.verse === undefined) continue
+      const verseKey = `${word.chapter}:${word.verse}`
+      let verse = bookVerses.get(verseKey)
+      if (!verse) {
+        verse = { chapter: word.chapter, verse: word.verse, total: 0, highlighted: 0 }
+        bookVerses.set(verseKey, verse)
+      }
+      verse.total++
+      const key = wordKeys.get(word.index)
+      if (key && highlightedWords.has(key)) verse.highlighted++
+    }
+    verses.set(book, [...bookVerses.values()])
+  }
+
+  return references.flatMap((ref) => {
+    const bookVerses = verses.get(ref.book)
+    if (!bookVerses) throw new Error(`Missing text for ${ref.book}`)
+    let total = 0
+    let highlighted = 0
+    let hasStart = false
+    let hasEnd = false
+    for (const verse of bookVerses) {
+      if (verse.chapter < ref.startChapter || verse.chapter > ref.endChapter ||
+          (verse.chapter === ref.startChapter && verse.verse < ref.startVerse) ||
+          (verse.chapter === ref.endChapter && verse.verse > ref.endVerse)) continue
+      if (verse.chapter === ref.startChapter && verse.verse === ref.startVerse) hasStart = true
+      if (verse.chapter === ref.endChapter && verse.verse === ref.endVerse) hasEnd = true
+      total += verse.total
+      highlighted += verse.highlighted
+    }
+    if (!hasStart || !hasEnd) throw new Error(`Missing text for ${ref.book} ${ref.startChapter}:${ref.startVerse}`)
+    return highlighted ? [(highlighted / total) * 100] : []
+  })
+}
+
+export function getDifficulty(percentage: number, history: number[]): 'easy' | 'medium' | 'hard' | null {
+  if (!history.length) return null
+  const less = history.filter((value) => value < percentage).length
+  const equal = history.filter((value) => value === percentage).length
+  const rank = (less + equal / 2) / history.length
+  return rank <= 1 / 3 ? 'easy' : rank >= 2 / 3 ? 'hard' : 'medium'
+}

@@ -1,5 +1,8 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Word } from '../types'
+import { getDifficulty, getHistoricalPercentages, parseAliyahReference } from '../utils/aliyahDifficulty'
+import { parseSefariaResponse } from '../utils/hebrew'
+import { fetchSefariaText, fetchTorahAliyahRefs } from '../utils/sefaria'
 import { getWordKeys } from '../utils/wordKeys'
 import styles from './AliyahStatsDialog.module.css'
 
@@ -16,8 +19,55 @@ type AliyahStats = {
   totalCount: number
 }
 
+const torahBooks = ['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy']
+
+async function loadDifficultySource() {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 20_000)
+  try {
+    const [refs, ...texts] = await Promise.all([
+      fetchTorahAliyahRefs(controller.signal),
+      ...torahBooks.map((book) => fetchSefariaText(book, controller.signal)),
+    ])
+    const books = texts.map((text, index) => {
+      if (!Array.isArray(text.he) || !Array.isArray(text.he[0])) {
+        throw new Error(`Unexpected text format for ${torahBooks[index]}`)
+      }
+      const words = parseSefariaResponse(text.he, 1, 1)
+      if (!words.length) throw new Error(`Missing text for ${torahBooks[index]}`)
+      return { book: torahBooks[index], words, wordKeys: getWordKeys(words, torahBooks[index]) }
+    })
+    const references = refs.map(parseAliyahReference)
+    getHistoricalPercentages(books, references, new Set())
+    return { books, references }
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('Loading timed out.')
+    throw error
+  } finally {
+    clearTimeout(timeout)
+    controller.abort()
+  }
+}
+
+type DifficultySource = Awaited<ReturnType<typeof loadDifficultySource>>
+let sourcePromise: Promise<DifficultySource> | null = null
+
+function getDifficultySource() {
+  if (!sourcePromise) {
+    sourcePromise = loadDifficultySource().catch((error: unknown) => {
+      sourcePromise = null
+      throw error
+    })
+  }
+  return sourcePromise
+}
+
 export default function AliyahStatsDialog({ parashaName, words, bookName, highlightedWords }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const [isOpen, setIsOpen] = useState(false)
+  const [source, setSource] = useState<DifficultySource | null>(null)
+  const [sourceError, setSourceError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const stats = useMemo(() => {
     const wordKeys = getWordKeys(words, bookName)
     const sections: AliyahStats[] = [{ label: 'First', highlightedCount: 0, totalCount: 0 }]
@@ -42,19 +92,37 @@ export default function AliyahStatsDialog({ parashaName, words, bookName, highli
     return sections
   }, [words, bookName, highlightedWords])
   const hasAliyahBoundaries = stats.length > 1
+  useEffect(() => {
+    if (!isOpen || !hasAliyahBoundaries || !highlightedWords.size || source) return
+    let active = true
+    getDifficultySource().then((data) => {
+      if (active) setSource(data)
+    }).catch((error: unknown) => {
+      if (active) setSourceError(error instanceof Error ? error.message : 'Unable to load difficulty data.')
+    })
+    return () => { active = false }
+  }, [isOpen, hasAliyahBoundaries, highlightedWords.size, source, attempt])
+  const history = useMemo(
+    () => source ? getHistoricalPercentages(source.books, source.references, highlightedWords) : [],
+    [source, highlightedWords],
+  )
 
   return (
     <>
       <button
         type="button"
         className={styles.statsButton}
-        onClick={() => dialogRef.current?.showModal()}
+        onClick={() => {
+          dialogRef.current?.showModal()
+          setSourceError(null)
+          setIsOpen(true)
+        }}
         aria-haspopup="dialog"
         aria-label="Highlight statistics"
       >
         📊 <span className={styles.fullLabel}>Highlight statistics</span><span className={styles.shortLabel}>Stats</span>
       </button>
-      <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="aliyah-stats-title" dir="ltr">
+      <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="aliyah-stats-title" dir="ltr" onClose={() => setIsOpen(false)}>
         <div className={styles.dialogHeader}>
           <h2 id="aliyah-stats-title">Highlight statistics — {parashaName}</h2>
           <button
@@ -67,6 +135,7 @@ export default function AliyahStatsDialog({ parashaName, words, bookName, highli
           </button>
         </div>
         {hasAliyahBoundaries ? (
+          <>
           <div className={styles.tableWrapper}>
             <table className={styles.table}>
               <thead>
@@ -82,18 +151,32 @@ export default function AliyahStatsDialog({ parashaName, words, bookName, highli
                   const percentage = aliyah.totalCount
                     ? (aliyah.highlightedCount / aliyah.totalCount) * 100
                     : 0
+                  const difficulty = aliyah.highlightedCount ? getDifficulty(percentage, history) : null
                   return (
-                    <tr key={aliyah.label}>
+                    <tr key={aliyah.label} className={difficulty ? styles[difficulty] : undefined}>
                       <th scope="row">{aliyah.label}</th>
                       <td>{aliyah.highlightedCount}</td>
                       <td>{aliyah.totalCount}</td>
-                      <td>{percentage.toFixed(1)}%</td>
+                      <td>{percentage.toFixed(1)}%{difficulty && <span className={styles.difficulty}> — {difficulty}</span>}</td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
           </div>
+          <p className={styles.explanation}>
+            Difficulty compares highlighted-word percentages with your highlighted aliyot in individual parashot:
+            green is easier, red is harder. Unhighlighted aliyot are not rated.
+          </p>
+          {highlightedWords.size > 0 && !source && !sourceError && <p role="status">Loading difficulty comparison…</p>}
+          {sourceError && (
+            <p role="alert">
+              Difficulty comparison unavailable: {sourceError}{' '}
+              <button type="button" onClick={() => { setSourceError(null); setAttempt((value) => value + 1) }}>Retry</button>
+            </p>
+          )}
+          {source && history.length === 0 && <p>No highlighted aliyot are available for comparison.</p>}
+          </>
         ) : (
           <p className={styles.unavailable}>
             Aliyah divisions are unavailable for this reading, so statistics by aliyah cannot be displayed.

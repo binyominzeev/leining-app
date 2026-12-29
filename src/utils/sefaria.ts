@@ -13,9 +13,9 @@ export type SefariaTextResponse = {
  * ref format: e.g. "Genesis.1.1-3" or "Genesis.1.1"
  * lang=he fetches only Hebrew text.
  */
-export async function fetchSefariaText(ref: string): Promise<SefariaTextResponse> {
+export async function fetchSefariaText(ref: string, signal?: AbortSignal): Promise<SefariaTextResponse> {
   const url = `${BASE_URL}/texts/${encodeURIComponent(ref)}?lang=he&context=0&pad=0`
-  const response = await fetch(url)
+  const response = await fetch(url, { signal })
   if (!response.ok) {
     throw new Error(`Sefaria API error: ${response.status} ${response.statusText}`)
   }
@@ -162,6 +162,25 @@ export async function fetchParashot(): Promise<Parasha[]> {
   })
 
   return parashotCache
+}
+
+export async function fetchTorahAliyahRefs(signal?: AbortSignal): Promise<string[]> {
+  const books = ['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy']
+  const indexes = await Promise.all(books.map(async (book) => {
+    const response = await fetch(`${BASE_URL}/index/${book}`, { signal })
+    if (!response.ok) throw new Error(`Sefaria index error: ${response.status} ${response.statusText}`)
+    const data = (await response.json()) as {
+      alts?: { Parasha?: { nodes?: Array<{ wholeRef: string; refs?: string[] }> } }
+    }
+    return data.alts?.Parasha?.nodes ?? []
+  }))
+  const nodes = indexes.flat()
+  const individual = STATIC_PARASHOT.filter((parasha) => !parasha.en.includes('-'))
+  return individual.flatMap((parasha) => {
+    const node = nodes.find((item) => expandSefariaRef(item.wholeRef) === parasha.ref)
+    if (!node?.refs || node.refs.length !== 7) throw new Error(`Missing aliyah divisions for ${parasha.en}`)
+    return node.refs
+  })
 }
 
 /**

@@ -83,6 +83,27 @@
   color: var(--text-gold);
 }
 
+.easy {
+  background: rgba(46, 160, 90, 0.14);
+}
+
+.medium {
+  background: rgba(200, 150, 40, 0.12);
+}
+
+.hard {
+  background: rgba(220, 65, 65, 0.14);
+}
+
+.difficulty {
+  text-transform: capitalize;
+}
+
+.explanation {
+  margin-top: 12px;
+  line-height: 1.5;
+}
+
 .unavailable {
   line-height: 1.6;
   color: var(--text-dim);

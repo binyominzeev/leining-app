@@ -22,6 +22,8 @@ Verse bookmarks are independent of word highlights and use the same book, chapte
 
 The highlighted-verses list is available for a loaded parasha when its seven aliyah divisions are available. It includes the full text of matching verses and retains the word highlights; the overlapping maftir verses are included in the seventh aliyah. Choose **Print all aliyot** in the dialog to print the highlighted verses for all seven aliyot in separate sections.
 
+Highlight statistics compares each highlighted row's percentage with the distribution of all highlighted aliyot in the individual parashot: green means relatively easy, amber intermediate, and red relatively hard. The comparison uses the lower and upper thirds of the percentile distribution, with ties sharing a rank; an unhighlighted row is not rated. Combined readings are compared to the same individual-parasha baseline, since saved highlights do not record which division was used. The public Torah text and aliyah divisions are loaded from Sefaria when needed; the comparison is calculated locally without sending highlights to Sefaria.
+
 Opening a favorite starts a tab-local practice session without changing the saved reading position. The practice banner shows the return location; choose **Return to reading** to restore it, or **Continue here** to make the current practice position the saved reading position.
 
 ## Screenshots
