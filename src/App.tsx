@@ -24,6 +24,7 @@ import { DEFAULT_SCROLL_FONT_SCALE, validScrollFontScale } from './config/scroll
 const THEME_STORAGE_KEY = 'leining-theme'
 const TAAM_VIDEO_STORAGE_KEY = 'leining-taam-video'
 const SEFER_TORAH_STORAGE_KEY = 'leining-sefer-torah-mode'
+const SETTINGS_EXPANDED_STORAGE_KEY = 'leining-settings-expanded'
 const HIDE_SCROLL_MARKS_KEY = 'leining-hide-scroll-marks'
 const DELAYED_SCROLL_MARKS_KEY = 'leining-delayed-scroll-marks'
 const SCROLL_MARK_DELAY_KEY = 'leining-scroll-mark-delay'
@@ -42,7 +43,7 @@ function getVerseKeyAtIndex(words: Word[], index: number): string | null {
 
 export default function App() {
   const isBookmarksPage = window.location.pathname === '/bookmarks'
-  const [settingsExpanded, setSettingsExpanded] = useState(true)
+  const [settingsExpanded, setSettingsExpanded] = useState(() => localStorage.getItem(SETTINGS_EXPANDED_STORAGE_KEY) !== '0')
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
   const [words, setWords] = useState<Word[]>([])
@@ -735,7 +736,11 @@ export default function App() {
           aria-expanded={settingsExpanded}
           aria-controls="navigation-options"
           aria-label={settingsExpanded ? 'Hide controls' : 'Show controls'}
-          onClick={() => setSettingsExpanded((expanded) => !expanded)}
+          onClick={() => {
+            const expanded = !settingsExpanded
+            setSettingsExpanded(expanded)
+            localStorage.setItem(SETTINGS_EXPANDED_STORAGE_KEY, expanded ? '1' : '0')
+          }}
         >
           <span className={styles.desktopLabel}>{settingsExpanded ? 'Hide controls' : 'Show controls'}</span>
           <span className={styles.mobileLabel} aria-hidden="true">{settingsExpanded ? 'Hide' : 'Show'}</span>
