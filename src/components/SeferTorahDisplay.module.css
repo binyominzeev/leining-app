@@ -29,6 +29,13 @@
   border-radius: 3px;
 }
 
+@media (any-pointer: coarse) {
+  .word {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+
 .word:hover {
   background: var(--word-hover);
 }
@@ -64,6 +71,14 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
   pointer-events: none;
+}
+
+.touchPreview .plain {
+  visibility: hidden;
+}
+
+.touchPreview .full {
+  visibility: visible;
 }
 
 .columnNumber {

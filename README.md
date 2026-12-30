@@ -206,6 +206,10 @@ src/
    not count as words. In the unmarked text, a maqaf is replaced by a space;
    it remains visible when the marked text is revealed. Hover over any word to
    temporarily reveal its marks and show an enlarged version above or below it.
+   On touchscreens, enable **Tap to reveal while paused** to show the same
+   preview without changing the reading position; tap the word again or
+   elsewhere to dismiss it. While playing, taps still move the position. A
+   long press toggles a word highlight. This option is remembered on the device.
    The setting does not affect the normal reading view. The selected view is
    remembered in this browser, along with these checkboxes and the delay;
    book/chapter readings still use the normal view. Use the −/+ buttons to

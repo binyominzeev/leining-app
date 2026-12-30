@@ -24,6 +24,8 @@ type Props = {
   onSeferTorahModeToggle?: () => void
   hideScrollMarks: boolean
   onHideScrollMarksChange: (value: boolean) => void
+  tapToRevealScroll: boolean
+  onTapToRevealScrollChange: (value: boolean) => void
   delayedScrollMarks: boolean
   onDelayedScrollMarksChange: (value: boolean) => void
   scrollMarkDelay: string
@@ -51,7 +53,7 @@ function sefariaUrl(book: string, chapter: number, verse: number): string {
   return `https://www.sefaria.org/${bookSlug}.${chapter}.${verse}`
 }
 
-export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, rashiFontSize, onRashiFontSizeChange, currentBook, currentChapter, currentVerse, parashaLoaded, currentParashaName, seferTorahMode, scrollFontScale, onScrollFontScaleChange, onSeferTorahModeToggle, hideScrollMarks, onHideScrollMarksChange, delayedScrollMarks, onDelayedScrollMarksChange, scrollMarkDelay, onScrollMarkDelayChange, revealAllTaamim, onRevealAllTaamimToggle, showShvaNa, onShowShvaNaChange, showTaamVideo, onShowTaamVideoChange, words, highlightedWords, bookmarkAction }: Props) {
+export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, rashiFontSize, onRashiFontSizeChange, currentBook, currentChapter, currentVerse, parashaLoaded, currentParashaName, seferTorahMode, scrollFontScale, onScrollFontScaleChange, onSeferTorahModeToggle, hideScrollMarks, onHideScrollMarksChange, tapToRevealScroll, onTapToRevealScrollChange, delayedScrollMarks, onDelayedScrollMarksChange, scrollMarkDelay, onScrollMarkDelayChange, revealAllTaamim, onRevealAllTaamimToggle, showShvaNa, onShowShvaNaChange, showTaamVideo, onShowTaamVideoChange, words, highlightedWords, bookmarkAction }: Props) {
   const [mode, setMode] = useState<Mode>('manual')
   const [book, setBook] = useState('Genesis')
   const [chapter, setChapter] = useState(1)
@@ -359,6 +361,10 @@ export default function Navigation({ onLoad, useRashiFont, onRashiFontChange, ra
             <span dir="ltr">{scrollFontScale}%</span>
             <button type="button" className={styles.seferTorahBtn} aria-label="Increase font size" disabled={scrollFontScale >= MAX_SCROLL_FONT_SCALE} onClick={() => onScrollFontScaleChange(Math.min(MAX_SCROLL_FONT_SCALE, scrollFontScale + SCROLL_FONT_SCALE_STEP))}>+</button>
           </div>
+          <label className={styles.rashiCheckbox}>
+            <span>Tap to reveal while paused <small>Long press a word to highlight</small></span>
+            <input type="checkbox" checked={tapToRevealScroll} onChange={(e) => onTapToRevealScrollChange(e.target.checked)} />
+          </label>
           <label className={styles.rashiCheckbox}>
             <span>Hide vowels and cantillation</span>
             <input type="checkbox" checked={hideScrollMarks} onChange={(e) => onHideScrollMarksChange(e.target.checked)} />

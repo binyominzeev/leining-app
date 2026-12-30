@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { Word } from '../types'
@@ -12,18 +12,21 @@ type Props = {
   bookName: string
   highlightedWords: Set<string>
   onToggleHighlight: (key: string) => void
+  tapToReveal: boolean
+  isPlaying: boolean
   revealAllTaamim: boolean
   hideMarks: boolean
   markDelay: number | null
   fontScale: number
 }
 
-export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick, bookName, highlightedWords, onToggleHighlight, revealAllTaamim, hideMarks, markDelay, fontScale }: Props) {
+export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick, bookName, highlightedWords, onToggleHighlight, tapToReveal, isPlaying, revealAllTaamim, hideMarks, markDelay, fontScale }: Props) {
   const scrollWrapperRef = useRef<HTMLDivElement | null>(null)
   const columnsContentRef = useRef<HTMLDivElement | null>(null)
   const activeRef = useRef<HTMLSpanElement | null>(null)
   const tooltipRef = useRef<HTMLDivElement | null>(null)
-  const [hoveredWord, setHoveredWord] = useState<{ element: HTMLSpanElement; text: string } | null>(null)
+  const [hoveredWord, setHoveredWord] = useState<{ element: HTMLSpanElement; text: string; source: 'mouse' | 'touch' } | null>(null)
+  const touchRef = useRef<{ pointerId: number; x: number; y: number; timer: number | null; longPressed: boolean; moved: boolean } | null>(null)
   const [columnNumbers, setColumnNumbers] = useState<{ number: number; left: number; top: number }[]>([])
   const wordKeys = useMemo(() => getWordKeys(words, bookName), [words, bookName])
   const wordOrder = useMemo(() => {
@@ -35,6 +38,20 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
   }, [words])
   const currentOrder = wordOrder.get(currentWordIndex) ??
     words.filter((word) => !word.breakType && word.index < currentWordIndex).length - 1
+  useEffect(() => () => {
+    if (touchRef.current?.timer !== null && touchRef.current?.timer !== undefined) clearTimeout(touchRef.current.timer)
+  }, [])
+  useEffect(() => {
+    if (isPlaying || !tapToReveal) setHoveredWord((current) => current?.source === 'touch' ? null : current)
+  }, [isPlaying, tapToReveal])
+  useEffect(() => {
+    if (hoveredWord?.source !== 'touch') return
+    const dismiss = (event: PointerEvent) => {
+      if (event.target !== hoveredWord.element && !hoveredWord.element.contains(event.target as Node)) setHoveredWord(null)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [hoveredWord])
   useLayoutEffect(() => {
     activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
   }, [currentWordIndex])
@@ -106,7 +123,7 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
     const tooltip = tooltipRef.current
     const updatePosition = () => {
       const { element } = hoveredWord
-      if (!element.isConnected || !element.matches(':hover')) {
+      if (!element.isConnected || !words.some((word) => String(word.index) === element.dataset.wordIndex && word.full === hoveredWord.text) || (hoveredWord.source === 'mouse' && !element.matches(':hover'))) {
         setHoveredWord(null)
         return
       }
@@ -125,10 +142,14 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
       tooltip.style.visibility = 'visible'
     }
     updatePosition()
-    window.addEventListener('scroll', updatePosition, true)
+    const handleScroll = () => {
+      if (hoveredWord.source === 'touch') setHoveredWord(null)
+      else updatePosition()
+    }
+    window.addEventListener('scroll', handleScroll, true)
     window.addEventListener('resize', updatePosition)
     return () => {
-      window.removeEventListener('scroll', updatePosition, true)
+      window.removeEventListener('scroll', handleScroll, true)
       window.removeEventListener('resize', updatePosition)
     }
   }, [hoveredWord, fontScale, words, currentWordIndex, hideMarks, markDelay, revealAllTaamim])
@@ -171,15 +192,73 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
               <span
                 lang="he"
                 ref={isActive ? activeRef : undefined}
-                className={[styles.word, isActive ? styles.active : '', isPast ? styles.past : '', highlightedWords.has(wordKey) ? styles.highlighted : ''].filter(Boolean).join(' ')}
+                className={[styles.word, isActive ? styles.active : '', isPast ? styles.past : '', highlightedWords.has(wordKey) ? styles.highlighted : '', hoveredWord?.source === 'touch' && hoveredWord.element.dataset.wordIndex === String(word.index) ? styles.touchPreview : ''].filter(Boolean).join(' ')}
+                data-word-index={word.index}
                 onMouseEnter={(event) => {
                   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-                    setHoveredWord({ element: event.currentTarget, text: word.full })
+                    setHoveredWord({ element: event.currentTarget, text: word.full, source: 'mouse' })
                   }
                 }}
-                onMouseLeave={() => setHoveredWord(null)}
-                onClick={() => onWordClick(word.index)}
-                onContextMenu={(event) => { event.preventDefault(); onToggleHighlight(wordKey) }}
+                onMouseLeave={() => setHoveredWord((current) => current?.source === 'mouse' ? null : current)}
+                onPointerDown={(event) => {
+                  if (touchRef.current?.timer != null) clearTimeout(touchRef.current.timer)
+                  touchRef.current = null
+                  if (event.pointerType !== 'touch' || !event.isPrimary) return
+                  const touch = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, timer: null as number | null, longPressed: false, moved: false }
+                  touch.timer = window.setTimeout(() => {
+                    touch.timer = null
+                    touch.longPressed = true
+                    setHoveredWord(null)
+                    onToggleHighlight(wordKey)
+                  }, 500)
+                  touchRef.current = touch
+                }}
+                onPointerMove={(event) => {
+                  const touch = touchRef.current
+                  if (touch && touch.pointerId === event.pointerId && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 10) {
+                    if (touch.timer !== null) clearTimeout(touch.timer)
+                    touch.timer = null
+                    touch.moved = true
+                  }
+                }}
+                onPointerUp={(event) => {
+                  const touch = touchRef.current
+                  if (touch && touch.pointerId === event.pointerId && touch.timer !== null) {
+                    clearTimeout(touch.timer)
+                    touch.timer = null
+                  }
+                }}
+                onPointerCancel={() => {
+                  const touch = touchRef.current
+                  if (touch) {
+                    if (touch.timer !== null) clearTimeout(touch.timer)
+                    touch.timer = null
+                    touch.moved = true
+                  }
+                }}
+                onClick={(event) => {
+                  const touch = touchRef.current
+                  if (event.detail !== 0 && (touch?.longPressed || touch?.moved)) return
+                  if (event.detail !== 0 && touch && tapToReveal && !isPlaying) {
+                    const element = event.currentTarget
+                    setHoveredWord((current) => current?.source === 'touch' && current.element === element ? null : { element, text: word.full, source: 'touch' })
+                  } else {
+                    onWordClick(word.index)
+                  }
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  const touch = touchRef.current
+                  if (!touch) {
+                    onToggleHighlight(wordKey)
+                  } else if (!touch.longPressed && !touch.moved) {
+                    if (touch.timer !== null) clearTimeout(touch.timer)
+                    touch.timer = null
+                    touch.longPressed = true
+                    setHoveredWord(null)
+                    onToggleHighlight(wordKey)
+                  }
+                }}
                 role="button"
                 aria-label={showMarks ? word.full : word.plain}
                 tabIndex={0}

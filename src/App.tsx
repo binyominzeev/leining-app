@@ -28,6 +28,7 @@ const HIDE_SCROLL_MARKS_KEY = 'leining-hide-scroll-marks'
 const DELAYED_SCROLL_MARKS_KEY = 'leining-delayed-scroll-marks'
 const SCROLL_MARK_DELAY_KEY = 'leining-scroll-mark-delay'
 const SCROLL_FONT_SCALE_KEY = 'leining-scroll-font-scale'
+const TAP_TO_REVEAL_SCROLL_KEY = 'leining-scroll-tap-to-reveal'
 
 function getVerseKeyAtIndex(words: Word[], index: number): string | null {
   const target =
@@ -63,6 +64,7 @@ export default function App() {
   const [revealAllTaamim, setRevealAllTaamim] = useState(false)
   const [hideScrollMarks, setHideScrollMarks] = useState(() => localStorage.getItem(HIDE_SCROLL_MARKS_KEY) === '1')
   const [delayedScrollMarks, setDelayedScrollMarks] = useState(() => localStorage.getItem(DELAYED_SCROLL_MARKS_KEY) === '1')
+  const [tapToRevealScroll, setTapToRevealScroll] = useState(() => localStorage.getItem(TAP_TO_REVEAL_SCROLL_KEY) === '1')
   const [scrollMarkDelay, setScrollMarkDelay] = useState(() => localStorage.getItem(SCROLL_MARK_DELAY_KEY) ?? '10')
   const [scrollFontScale, setScrollFontScale] = useState(() => {
     const saved = Number(localStorage.getItem(SCROLL_FONT_SCALE_KEY))
@@ -779,6 +781,11 @@ export default function App() {
           localStorage.setItem(SEFER_TORAH_STORAGE_KEY, next ? '1' : '0')
         }}
         hideScrollMarks={hideScrollMarks}
+        tapToRevealScroll={tapToRevealScroll}
+        onTapToRevealScrollChange={(value) => {
+          setTapToRevealScroll(value)
+          localStorage.setItem(TAP_TO_REVEAL_SCROLL_KEY, value ? '1' : '0')
+        }}
         onHideScrollMarksChange={(value) => {
           setHideScrollMarks(value)
           localStorage.setItem(HIDE_SCROLL_MARKS_KEY, value ? '1' : '0')
@@ -825,6 +832,8 @@ export default function App() {
                 bookName={bookInfo.book}
                 highlightedWords={highlightedWords}
                 onToggleHighlight={handleToggleHighlight}
+                tapToReveal={tapToRevealScroll}
+                isPlaying={isPlaying}
                 revealAllTaamim={revealAllTaamim}
                 hideMarks={hideScrollMarks}
                 markDelay={delayedScrollMarks && validScrollMarkDelay ? parsedScrollMarkDelay : null}
