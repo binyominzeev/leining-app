@@ -7,7 +7,9 @@ export default defineConfig({
     name: 'offline-service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const assets = ['index.html', ...Object.keys(bundle).filter((name) =>
+      const assets = ['index.html', 'manifest.webmanifest', 'icons/favicon-32.png',
+        'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
+        ...Object.keys(bundle).filter((name) =>
         /\.(js|css|svg|ttf|woff2?)$/.test(name))]
       const version = `${assets.join('|')}:${Date.now()}`
       const source = readFileSync('src/service-worker.js', 'utf8')
