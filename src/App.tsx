@@ -691,7 +691,7 @@ export default function App() {
         }
       }}>
         <div className={styles.headerStart}>
-          <h1 className={styles.title}><span className={styles.brandIcon} aria-hidden="true">א</span> Leining App</h1>
+          <h1 className={styles.title}><img className={styles.brandIcon} src="/icons/icon-192.png" width="34" height="34" alt="" /> Leining App</h1>
           <a className={styles.bookmarksLink} href={isBookmarksPage ? '/' : '/bookmarks'} onClick={isBookmarksPage ? returnToReading : openFavorites}>
             {isBookmarksPage ? 'Return to reading' : '☆ Favorites'}
           </a>
