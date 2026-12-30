@@ -3,12 +3,14 @@ import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { Word } from '../types'
 import { getWordKeys } from '../utils/wordKeys'
+import { firstVisibleColumnWord } from '../utils/scrollPosition'
 import styles from './SeferTorahDisplay.module.css'
 
 type Props = {
   words: Word[]
   currentWordIndex: number
   onWordClick: (index: number) => void
+  onScrollPositionChange: (index: number) => void
   bookName: string
   highlightedWords: Set<string>
   onToggleHighlight: (key: string) => void
@@ -20,13 +22,20 @@ type Props = {
   fontScale: number
 }
 
-export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick, bookName, highlightedWords, onToggleHighlight, tapToReveal, isPlaying, revealAllTaamim, hideMarks, markDelay, fontScale }: Props) {
+export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick, onScrollPositionChange, bookName, highlightedWords, onToggleHighlight, tapToReveal, isPlaying, revealAllTaamim, hideMarks, markDelay, fontScale }: Props) {
   const scrollWrapperRef = useRef<HTMLDivElement | null>(null)
   const columnsContentRef = useRef<HTMLDivElement | null>(null)
   const activeRef = useRef<HTMLSpanElement | null>(null)
   const tooltipRef = useRef<HTMLDivElement | null>(null)
   const [hoveredWord, setHoveredWord] = useState<{ element: HTMLSpanElement; text: string; source: 'mouse' | 'touch' } | null>(null)
   const touchRef = useRef<{ pointerId: number; x: number; y: number; timer: number | null; longPressed: boolean; moved: boolean } | null>(null)
+  const scrollPositionRef = useRef(currentWordIndex)
+  const scrollCallbackRef = useRef(onScrollPositionChange)
+  const scrollTargetRef = useRef<number | null>(null)
+  const userScrollingRef = useRef(false)
+  const restoreLayoutRef = useRef<(() => void) | null>(null)
+  scrollPositionRef.current = currentWordIndex
+  scrollCallbackRef.current = onScrollPositionChange
   const [columnNumbers, setColumnNumbers] = useState<{ number: number; left: number; top: number }[]>([])
   const wordKeys = useMemo(() => getWordKeys(words, bookName), [words, bookName])
   const wordOrder = useMemo(() => {
@@ -53,8 +62,137 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [hoveredWord])
   useLayoutEffect(() => {
-    activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+    if (scrollTargetRef.current === currentWordIndex) {
+      scrollTargetRef.current = null
+      return
+    }
+    scrollTargetRef.current = null
+    if (!userScrollingRef.current) activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
   }, [currentWordIndex])
+  useLayoutEffect(() => {
+    const wrapper = scrollWrapperRef.current
+    const content = columnsContentRef.current
+    if (!wrapper || !content) return
+
+    let positionTimer: ReturnType<typeof setTimeout> | null = null
+    let restoreFrame = 0
+    let finishTimer: ReturnType<typeof setTimeout> | null = null
+    let pointerDown = false
+    let pointerStart: { id: number; x: number; y: number } | null = null
+    let restoring = false
+    let lastWidth = wrapper.clientWidth
+    let lastHeight = wrapper.clientHeight
+    const finishScrolling = () => {
+      if (finishTimer) clearTimeout(finishTimer)
+      finishTimer = setTimeout(() => {
+        if (!pointerDown) userScrollingRef.current = false
+      }, 350)
+    }
+    const startScrolling = () => {
+      userScrollingRef.current = true
+      finishScrolling()
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      pointerDown = true
+      pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      if (event.target === wrapper) startScrolling()
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      if (pointerStart?.id === event.pointerId && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 3) {
+        startScrolling()
+        pointerStart = null
+      }
+    }
+    const onPointerEnd = () => {
+      pointerDown = false
+      pointerStart = null
+      finishScrolling()
+    }
+    const updatePosition = () => {
+      positionTimer = null
+      const style = getComputedStyle(content)
+      const columnWidth = parseFloat(style.columnWidth)
+      const columnGap = parseFloat(style.columnGap)
+      const firstRight = content.getBoundingClientRect().right - parseFloat(style.paddingRight)
+      if (![columnWidth, columnGap, firstRight].every(Number.isFinite)) return
+      const positioned = Array.from(content.querySelectorAll<HTMLElement>('[data-word-index]'), (element) => ({
+        index: Number(element.dataset.wordIndex),
+        bounds: element.getBoundingClientRect(),
+      }))
+      const index = firstVisibleColumnWord(positioned, wrapper.getBoundingClientRect(), firstRight, columnWidth, columnGap)
+      if (index !== null && index !== scrollPositionRef.current) {
+        scrollPositionRef.current = index
+        scrollTargetRef.current = index
+        scrollCallbackRef.current(index)
+      }
+    }
+    const onScroll = () => {
+      if (!userScrollingRef.current || restoring) return
+      finishScrolling()
+      if (positionTimer) clearTimeout(positionTimer)
+      // Avoid reflowing the text on every frame of a touch momentum scroll.
+      positionTimer = setTimeout(updatePosition, 120)
+    }
+    const restoreLayout = () => {
+      if (positionTimer) clearTimeout(positionTimer)
+      positionTimer = null
+      if (finishTimer) clearTimeout(finishTimer)
+      finishTimer = null
+      pointerDown = false
+      pointerStart = null
+      userScrollingRef.current = false
+      const word = content.querySelector<HTMLElement>(`[data-word-index="${scrollPositionRef.current}"]`)
+      if (!word) return
+      const style = getComputedStyle(content)
+      const columnWidth = parseFloat(style.columnWidth)
+      const columnGap = parseFloat(style.columnGap)
+      const paddingRight = parseFloat(style.paddingRight)
+      const firstRight = content.getBoundingClientRect().right - paddingRight
+      const rect = word.getBoundingClientRect()
+      const step = columnWidth + columnGap
+      if (![columnWidth, columnGap, paddingRight, firstRight, step].every(Number.isFinite) || step <= 0) return
+      const column = Math.max(0, Math.floor((firstRight - (rect.left + rect.right) / 2) / step))
+      const delta = firstRight - column * step - (wrapper.getBoundingClientRect().right - paddingRight)
+      // Restore the word's column rather than an obsolete pixel scroll offset.
+      restoring = true
+      wrapper.scrollTo({ left: wrapper.scrollLeft + delta, behavior: 'auto' })
+      cancelAnimationFrame(restoreFrame)
+      restoreFrame = requestAnimationFrame(() => { restoring = false })
+    }
+    restoreLayoutRef.current = restoreLayout
+    const observer = new ResizeObserver(() => {
+      if (lastWidth === wrapper.clientWidth && lastHeight === wrapper.clientHeight) return
+      lastWidth = wrapper.clientWidth
+      lastHeight = wrapper.clientHeight
+      restoreLayout()
+    })
+    observer.observe(wrapper)
+    wrapper.addEventListener('wheel', startScrolling, { passive: true })
+    wrapper.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerEnd)
+    window.addEventListener('pointercancel', onPointerEnd)
+    wrapper.addEventListener('scroll', onScroll, { passive: true })
+    document.fonts.addEventListener('loadingdone', restoreLayout)
+    return () => {
+      restoreLayoutRef.current = null
+      observer.disconnect()
+      wrapper.removeEventListener('wheel', startScrolling)
+      wrapper.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerEnd)
+      window.removeEventListener('pointercancel', onPointerEnd)
+      wrapper.removeEventListener('scroll', onScroll)
+      document.fonts.removeEventListener('loadingdone', restoreLayout)
+      if (finishTimer) clearTimeout(finishTimer)
+      if (positionTimer) clearTimeout(positionTimer)
+      cancelAnimationFrame(restoreFrame)
+      userScrollingRef.current = false
+    }
+  }, [])
+  useLayoutEffect(() => {
+    restoreLayoutRef.current?.()
+  }, [fontScale, hideMarks, markDelay, revealAllTaamim])
   useLayoutEffect(() => {
     const wrapper = scrollWrapperRef.current
     const content = columnsContentRef.current

@@ -834,6 +834,7 @@ export default function App() {
                 words={words}
                 currentWordIndex={currentWordIndex}
                 onWordClick={handleWordClick}
+                onScrollPositionChange={handleWordClick}
                 bookName={bookInfo.book}
                 highlightedWords={highlightedWords}
                 onToggleHighlight={handleToggleHighlight}

@@ -206,6 +206,11 @@ src/
    not count as words. In the unmarked text, a maqaf is replaced by a space;
    it remains visible when the marked text is revealed. Hover over any word to
    temporarily reveal its marks and show an enlarged version above or below it.
+   In scroll view, scrolling updates the reading and playback position to the
+   first word in the rightmost visible column. The URL follows its verse, and
+   resizing or changing the font size keeps that reading place in view. As with
+   normal playback, the saved position is local when anonymous and synced when
+   signed in.
    On touchscreens, enable **Tap to reveal while paused** to show the same
    preview without changing the reading position; tap the word again or
    elsewhere to dismiss it. While playing, taps still move the position. A
