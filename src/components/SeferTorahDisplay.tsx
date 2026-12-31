@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { Word } from '../types'
 import { getWordKeys } from '../utils/wordKeys'
-import { firstVisibleColumnWord } from '../utils/scrollPosition'
+import { firstVisibleColumnWord, trackTouchScroll } from '../utils/scrollPosition'
 import styles from './SeferTorahDisplay.module.css'
 
 type Props = {
@@ -79,6 +79,7 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
     let finishTimer: ReturnType<typeof setTimeout> | null = null
     let pointerDown = false
     let pointerStart: { id: number; x: number; y: number } | null = null
+    const touchScroll = trackTouchScroll(wrapper)
     let restoring = false
     let lastWidth = wrapper.clientWidth
     let lastHeight = wrapper.clientHeight
@@ -127,11 +128,17 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
       }
     }
     const onScroll = () => {
+      if (touchScroll.canScroll() && !restoring) startScrolling()
       if (!userScrollingRef.current || restoring) return
       finishScrolling()
       if (positionTimer) clearTimeout(positionTimer)
       // Avoid reflowing the text on every frame of a touch momentum scroll.
       positionTimer = setTimeout(updatePosition, 120)
+    }
+    const flushPosition = () => {
+      if (!positionTimer) return
+      clearTimeout(positionTimer)
+      updatePosition()
     }
     const restoreLayout = () => {
       if (positionTimer) clearTimeout(positionTimer)
@@ -173,16 +180,19 @@ export default function SeferTorahDisplay({ words, currentWordIndex, onWordClick
     window.addEventListener('pointerup', onPointerEnd)
     window.addEventListener('pointercancel', onPointerEnd)
     wrapper.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('pagehide', flushPosition)
     document.fonts.addEventListener('loadingdone', restoreLayout)
     return () => {
       restoreLayoutRef.current = null
       observer.disconnect()
       wrapper.removeEventListener('wheel', startScrolling)
       wrapper.removeEventListener('pointerdown', onPointerDown)
+      touchScroll.dispose()
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerEnd)
       window.removeEventListener('pointercancel', onPointerEnd)
       wrapper.removeEventListener('scroll', onScroll)
+      window.removeEventListener('pagehide', flushPosition)
       document.fonts.removeEventListener('loadingdone', restoreLayout)
       if (finishTimer) clearTimeout(finishTimer)
       if (positionTimer) clearTimeout(positionTimer)

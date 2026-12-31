@@ -212,7 +212,8 @@ src/
    first word in the rightmost visible column. The URL follows its verse, and
    resizing or changing the font size keeps that reading place in view. As with
    normal playback, the saved position is local when anonymous and synced when
-   signed in.
+   signed in. When reopening the same parasha and verse, the saved word within
+   that verse is restored; a different URL still opens its specified verse.
    On touchscreens, enable **Tap to reveal while paused** to show the same
    preview without changing the reading position; tap the word again or
    elsewhere to dismiss it. While playing, taps still move the position. A

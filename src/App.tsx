@@ -7,6 +7,7 @@ import { getCurrentUser, getUserName, initializeAuth, login, loadUserData, saveU
 import { bookmarkKey, isVerseBookmark, loadLocalBookmarks, saveLocalBookmarks } from './utils/bookmarks'
 import { initializePracticeSession, writePracticeSession, type PracticeSession } from './utils/practice'
 import { updateUrl, parseCurrentUrl } from './utils/url'
+import { scrollRestoreIndex } from './utils/scrollPosition'
 import { usePlayback } from './hooks/usePlayback'
 import Navigation from './components/Navigation'
 import TextDisplay from './components/TextDisplay'
@@ -450,9 +451,8 @@ export default function App() {
           loadText(parasha.ref, pBook, pChapter, pVerse, parasha.en, parasha.aliyotRefs).then((parsed) => {
             if (!parsed) return
             // Jump to the verse specified in the URL, skipping any break/marker words
-            const targetIdx = parsed.findIndex(
-              (w) => !w.breakType && w.chapter === urlRoute.chapter && w.verse === urlRoute.verse,
-            )
+            const targetIdx = scrollRestoreIndex(parsed, urlRoute.chapter, urlRoute.verse, parasha.en,
+              preferSeferTorahMode && !practiceSession ? initialPosition : null)
             if (targetIdx >= 0) {
               const verseKey = getVerseKeyAtIndex(parsed, targetIdx)
               if (verseKey) setPracticeVerseRange({ start: verseKey, end: verseKey })
@@ -500,7 +500,7 @@ export default function App() {
         }
       })
     }
-  }, [authReady, currentUser, profileReady, initialPosition, isBookmarksPage, practiceSession, loadText, setCurrentWordIndex])
+  }, [authReady, currentUser, profileReady, initialPosition, isBookmarksPage, practiceSession, loadText, setCurrentWordIndex, preferSeferTorahMode])
 
   const handleWordClick = useCallback((index: number) => {
     setCurrentWordIndex(index)
@@ -567,6 +567,16 @@ export default function App() {
   const latestPositionRef = useRef<ReadingPosition | null>(null)
   const positionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inPractice = practiceSession?.phase === 'active' || practiceSession?.phase === 'returning'
+  const handleScrollPositionChange = useCallback((index: number) => {
+    handleWordClick(index)
+    if (inPractice || !authReady || !bookInfo.book || (currentUser && !profileReady)) return
+    const position: ReadingPosition = {
+      book: bookInfo.book, chapter: bookInfo.chapter, verse: bookInfo.startVerse,
+      wordIndex: index, ...readingRef.current,
+    }
+    latestPositionRef.current = position
+    if (!currentUser) savePosition(position)
+  }, [handleWordClick, inPractice, authReady, bookInfo, currentUser, profileReady])
   useEffect(() => {
     if (inPractice || !authReady || !bookInfo.book || !words.length || (currentUser && !profileReady)) return
     const position: ReadingPosition = {
@@ -702,9 +712,6 @@ export default function App() {
           ☰
         </button>
         <div id="header-options" className={`${styles.headerEnd} ${!headerMenuOpen ? styles.mobileMenuClosed : ''}`}>
-          <a href="https://myshiurim.com" target="_blank" rel="noopener noreferrer" className={styles.siteLink}>
-            myshiurim.com ↗
-          </a>
           {currentUser ? (
             <div className={styles.userInfo}>
               <span className={styles.userName}>👤 {getUserName()}</span>
@@ -834,7 +841,7 @@ export default function App() {
                 words={words}
                 currentWordIndex={currentWordIndex}
                 onWordClick={handleWordClick}
-                onScrollPositionChange={handleWordClick}
+                onScrollPositionChange={handleScrollPositionChange}
                 bookName={bookInfo.book}
                 highlightedWords={highlightedWords}
                 onToggleHighlight={handleToggleHighlight}

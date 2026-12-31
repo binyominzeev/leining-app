@@ -220,19 +220,6 @@
   flex-shrink: 0;
 }
 
-.siteLink {
-  font-size: 0.75rem;
-  color: var(--chrome-heading);
-  text-decoration: none;
-  opacity: 0.85;
-  transition: opacity 0.2s;
-}
-
-.siteLink:hover {
-  opacity: 1;
-  text-decoration: underline;
-}
-
 .themeToggle {
   display: flex;
   align-items: center;
@@ -459,10 +446,6 @@
 
   .title {
     font-size: 1.1rem;
-  }
-
-  .siteLink {
-    font-size: 0.8rem;
   }
 
   .noSidebar .textArea {
