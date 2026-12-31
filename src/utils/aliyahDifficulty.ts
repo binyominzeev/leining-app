@@ -8,6 +8,13 @@ export type AliyahReference = {
   endVerse: number
 }
 
+export type HistoricalAliyah = {
+  reference: AliyahReference
+  percentage: number
+}
+
+const MIN_CURVE_SAMPLE = 30
+
 export function parseAliyahReference(ref: string): AliyahReference {
   const match = ref.match(/^(.+?) (\d+):(\d+)[-–](?:(\d+):)?(\d+)$/)
   if (!match) throw new Error(`Invalid aliyah reference: ${ref}`)
@@ -30,7 +37,7 @@ export function getHistoricalPercentages(
   books: { book: string; words: Word[]; wordKeys: Map<number, string> }[],
   references: AliyahReference[],
   highlightedWords: Set<string>,
-): number[] {
+): HistoricalAliyah[] {
   const verses = new Map<string, { chapter: number; verse: number; total: number; highlighted: number }[]>()
   for (const { book, words, wordKeys } of books) {
     const bookVerses = new Map<string, { chapter: number; verse: number; total: number; highlighted: number }>()
@@ -66,14 +73,35 @@ export function getHistoricalPercentages(
       highlighted += verse.highlighted
     }
     if (!hasStart || !hasEnd) throw new Error(`Missing text for ${ref.book} ${ref.startChapter}:${ref.startVerse}`)
-    return highlighted ? [(highlighted / total) * 100] : []
+    return highlighted ? [{ reference: ref, percentage: (highlighted / total) * 100 }] : []
   })
 }
 
-export function getDifficulty(percentage: number, history: number[]): 'easy' | 'medium' | 'hard' | null {
+export function getDifficulty(
+  percentage: number,
+  history: HistoricalAliyah[],
+  reference?: AliyahReference,
+): 'easy' | 'medium' | 'hard' | null {
   if (!history.length) return null
-  const less = history.filter((value) => value < percentage).length
-  const equal = history.filter((value) => value === percentage).length
+  const less = history.filter((item) => item.percentage < percentage).length
+  const equal = history.filter((item) => item.percentage === percentage).length
+  if (history.length >= MIN_CURVE_SAMPLE && reference) {
+    const sorted = history.map((item, index) => ({ ...item, index }))
+      .sort((a, b) => a.percentage - b.percentage || a.index - b.index)
+    const index = sorted.findIndex((item) =>
+      item.percentage === percentage &&
+      item.reference.book === reference.book &&
+      item.reference.startChapter === reference.startChapter &&
+      item.reference.startVerse === reference.startVerse &&
+      item.reference.endChapter === reference.endChapter &&
+      item.reference.endVerse === reference.endVerse
+    )
+    if (index >= 0) {
+      const easyCount = Math.ceil(history.length / 3)
+      const mediumCount = Math.ceil((history.length - easyCount) / 2)
+      return index < easyCount ? 'easy' : index < easyCount + mediumCount ? 'medium' : 'hard'
+    }
+  }
   const rank = (less + equal / 2) / history.length
   return rank <= 1 / 3 ? 'easy' : rank >= 2 / 3 ? 'hard' : 'medium'
 }

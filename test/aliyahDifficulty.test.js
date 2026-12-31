@@ -31,19 +31,62 @@ test('history includes highlighted aliyot only, using full word counts and verse
   ]
   const books = [{ book: 'Genesis', words, wordKeys: new Map([[0, 'a'], [1, 'b'], [3, 'c'], [4, 'd'], [5, 'e']]) }]
   const refs = ['Genesis 1:1-1:2', 'Genesis 2:1-2:1'].map(parseAliyahReference)
-  assert.deepEqual(getHistoricalPercentages(books, refs, new Set(['a', 'd', 'e'])), [(1 / 3) * 100, 100])
-  assert.deepEqual(getHistoricalPercentages(books, refs, new Set(['a'])), [(1 / 3) * 100])
+  assert.deepEqual(getHistoricalPercentages(books, refs, new Set(['a', 'd', 'e'])), [
+    { reference: refs[0], percentage: (1 / 3) * 100 },
+    { reference: refs[1], percentage: 100 },
+  ])
+  assert.deepEqual(getHistoricalPercentages(books, refs, new Set(['a'])), [
+    { reference: refs[0], percentage: (1 / 3) * 100 },
+  ])
   assert.deepEqual(getHistoricalPercentages(books, refs, new Set()), [])
   assert.throws(() => getHistoricalPercentages(books, [parseAliyahReference('Genesis 1:1-1:3')], new Set()))
 })
 
 test('difficulty uses relative thirds with shared ranks for ties and a neutral single sample', () => {
-  assert.equal(getDifficulty(10, [10, 20, 30]), 'easy')
-  assert.equal(getDifficulty(20, [10, 20, 30]), 'medium')
-  assert.equal(getDifficulty(30, [10, 20, 30]), 'hard')
-  assert.equal(getDifficulty(20, [20, 20, 20]), 'medium')
-  assert.equal(getDifficulty(20, [20]), 'medium')
-  assert.equal(getDifficulty(1, [20]), 'easy')
-  assert.equal(getDifficulty(30, [20]), 'hard')
+  const history = (values) => values.map((percentage) => ({ percentage }))
+  assert.equal(getDifficulty(10, history([10, 20, 30])), 'easy')
+  assert.equal(getDifficulty(20, history([10, 20, 30])), 'medium')
+  assert.equal(getDifficulty(30, history([10, 20, 30])), 'hard')
+  assert.equal(getDifficulty(20, history([20, 20, 20])), 'medium')
+  assert.equal(getDifficulty(20, history([20])), 'medium')
+  assert.equal(getDifficulty(1, history([20])), 'easy')
+  assert.equal(getDifficulty(30, history([20])), 'hard')
   assert.equal(getDifficulty(10, []), null)
+})
+
+test('30 or more reference aliyot are split into balanced groups, including ties', () => {
+  for (const count of [30, 31, 32, 90]) {
+    const history = Array.from({ length: count }, (_, index) => ({
+      reference: { book: 'Genesis', startChapter: 1, startVerse: index + 1, endChapter: 1, endVerse: index + 1 },
+      percentage: 10,
+    }))
+    const groups = history.map(({ percentage, reference }) => getDifficulty(percentage, history, reference))
+    const sizes = ['easy', 'medium', 'hard'].map((group) => groups.filter((value) => value === group).length)
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1)
+    if (count === 90) assert.deepEqual(sizes, [30, 30, 30])
+    assert.equal(groups[0], 'easy')
+    assert.equal(groups[count - 1], 'hard')
+  }
+})
+
+test('small samples retain shared tie ranks and non-reference rows use percentile', () => {
+  const reference = { book: 'Genesis', startChapter: 1, startVerse: 1, endChapter: 1, endVerse: 1 }
+  const small = Array.from({ length: 29 }, (_, index) => ({
+    reference: { ...reference, startVerse: index + 1, endVerse: index + 1 }, percentage: 10,
+  }))
+  assert.equal(getDifficulty(10, small, small[0].reference), 'medium')
+  const large = [...small, { reference: { ...reference, startVerse: 30, endVerse: 30 }, percentage: 10 }]
+  assert.equal(getDifficulty(10, large, large[0].reference), 'easy')
+  assert.equal(getDifficulty(10, large, { ...reference, book: 'Exodus' }), 'medium')
+  assert.equal(getDifficulty(20, large, large[0].reference), 'hard')
+})
+
+test('percentages determine ordering before reference order', () => {
+  const history = Array.from({ length: 30 }, (_, index) => ({
+    reference: { book: 'Genesis', startChapter: 1, startVerse: index + 1, endChapter: 1, endVerse: index + 1 },
+    percentage: 30 - index,
+  }))
+  assert.equal(getDifficulty(history[0].percentage, history, history[0].reference), 'hard')
+  assert.equal(getDifficulty(history[10].percentage, history, history[10].reference), 'medium')
+  assert.equal(getDifficulty(history[29].percentage, history, history[29].reference), 'easy')
 })

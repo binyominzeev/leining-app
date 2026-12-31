@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Word } from '../types'
 import { getDifficulty, getHistoricalPercentages, parseAliyahReference } from '../utils/aliyahDifficulty'
+import type { AliyahReference } from '../utils/aliyahDifficulty'
 import { parseSefariaResponse } from '../utils/hebrew'
 import { fetchSefariaText, fetchTorahAliyahRefs } from '../utils/sefaria'
 import { getWordKeys } from '../utils/wordKeys'
@@ -17,6 +18,7 @@ type AliyahStats = {
   label: string
   highlightedCount: number
   totalCount: number
+  reference?: AliyahReference
 }
 
 const torahBooks = ['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy']
@@ -85,6 +87,20 @@ export default function AliyahStatsDialog({ parashaName, words, bookName, highli
 
       const section = sections[sections.length - 1]
       section.totalCount += 1
+      if (word.chapter !== undefined && word.verse !== undefined) {
+        if (!section.reference) {
+          section.reference = {
+            book: bookName,
+            startChapter: word.chapter,
+            startVerse: word.verse,
+            endChapter: word.chapter,
+            endVerse: word.verse,
+          }
+        } else {
+          section.reference.endChapter = word.chapter
+          section.reference.endVerse = word.verse
+        }
+      }
       const wordKey = wordKeys.get(word.index)
       if (wordKey && highlightedWords.has(wordKey)) section.highlightedCount += 1
     }
@@ -151,7 +167,7 @@ export default function AliyahStatsDialog({ parashaName, words, bookName, highli
                   const percentage = aliyah.totalCount
                     ? (aliyah.highlightedCount / aliyah.totalCount) * 100
                     : 0
-                  const difficulty = aliyah.highlightedCount ? getDifficulty(percentage, history) : null
+                  const difficulty = aliyah.highlightedCount ? getDifficulty(percentage, history, aliyah.reference) : null
                   return (
                     <tr key={aliyah.label} className={difficulty ? styles[difficulty] : undefined}>
                       <th scope="row">{aliyah.label}</th>
@@ -167,6 +183,8 @@ export default function AliyahStatsDialog({ parashaName, words, bookName, highli
           <p className={styles.explanation}>
             Difficulty compares highlighted-word percentages with your highlighted aliyot in individual parashot:
             green is easier, red is harder. Unhighlighted aliyot are not rated.
+            With at least 30 highlighted aliyot, the reference groups are as equal in size as possible;
+            ties are split in Torah order. Other divisions are compared by percentile.
           </p>
           {highlightedWords.size > 0 && !source && !sourceError && <p role="status">Loading difficulty comparison…</p>}
           {sourceError && (
