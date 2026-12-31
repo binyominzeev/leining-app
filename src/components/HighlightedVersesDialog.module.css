@@ -99,6 +99,23 @@
     font: bold 18pt sans-serif;
   }
 
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4pt 14pt;
+    margin-top: 8pt;
+    padding: 0;
+    list-style: none;
+    font: 11pt sans-serif;
+  }
+
+  .rating {
+    margin-left: 14pt;
+    font-weight: normal;
+    font-size: 11pt;
+    white-space: nowrap;
+  }
+
   .printSection {
     margin-top: 20pt;
   }

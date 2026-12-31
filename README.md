@@ -20,7 +20,7 @@ The reading toolbar groups navigation, the current reference, and reading option
 
 Verse bookmarks are independent of word highlights and use the same book, chapter, and verse in both reading modes. Anonymous bookmarks are stored in the browser; signed-in bookmarks belong to the Pocket ID account and are not automatically merged with anonymous bookmarks. Failed signed-in changes are queued locally and retried when the app becomes visible or the connection returns. The list loads verse text from Sefaria as chapters come into view; references remain available if text loading fails.
 
-The highlighted-verses list is available for a loaded parasha when its seven aliyah divisions are available. It includes the full text of matching verses and retains the word highlights; the overlapping maftir verses are included in the seventh aliyah. Choose **Print all aliyot** in the dialog to print the highlighted verses for all seven aliyot in separate sections.
+The highlighted-verses list is available for a loaded parasha when its seven aliyah divisions are available. It includes the full text of matching verses and retains the word highlights; the overlapping maftir verses are included in the seventh aliyah. Choose **Print all aliyot** in the dialog to print the highlighted verses for all seven aliyot in separate sections. The printout shows each rated aliyah's difficulty in black-and-white form (●○○ easy, ●●○ medium, ●●● hard) with its highlighted-word percentage, plus a summary line at the top, using the same rating as Highlight statistics. Printing is disabled while the comparison data loads; if loading fails, you can print without ratings.
 
 ### Offline reading
 

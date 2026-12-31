@@ -33,6 +33,55 @@ export function parseAliyahReference(ref: string): AliyahReference {
   return result
 }
 
+export type AliyahStats = {
+  label: string
+  highlightedCount: number
+  totalCount: number
+  reference?: AliyahReference
+}
+
+export function getAliyahStats(
+  words: Word[],
+  wordKeys: Map<number, string>,
+  bookName: string,
+  highlightedWords: Set<string>,
+): AliyahStats[] {
+  const sections: AliyahStats[] = [{ label: 'First', highlightedCount: 0, totalCount: 0 }]
+
+  for (const word of words) {
+    if (word.breakType === 'aliyah') {
+      sections.push({
+        label: word.aliyahLabel ?? `Aliyah ${sections.length + 1}`,
+        highlightedCount: 0,
+        totalCount: 0,
+      })
+      continue
+    }
+    if (word.breakType) continue
+
+    const section = sections[sections.length - 1]
+    section.totalCount += 1
+    if (word.chapter !== undefined && word.verse !== undefined) {
+      if (!section.reference) {
+        section.reference = {
+          book: bookName,
+          startChapter: word.chapter,
+          startVerse: word.verse,
+          endChapter: word.chapter,
+          endVerse: word.verse,
+        }
+      } else {
+        section.reference.endChapter = word.chapter
+        section.reference.endVerse = word.verse
+      }
+    }
+    const wordKey = wordKeys.get(word.index)
+    if (wordKey && highlightedWords.has(wordKey)) section.highlightedCount += 1
+  }
+
+  return sections
+}
+
 export function getHistoricalPercentages(
   books: { book: string; words: Word[]; wordKeys: Map<number, string> }[],
   references: AliyahReference[],
